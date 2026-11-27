@@ -4,6 +4,7 @@ import { User } from '@/types';
 
 interface AuthContextType {
   user: User | null;
+  session: import('@supabase/supabase-js').Session | null;
   login: (email: string, password: string) => Promise<boolean>;
   signup: (email: string, password: string, name: string, role: string, turma?: string) => Promise<boolean>;
   logout: () => Promise<void>;
@@ -15,6 +16,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<import('@supabase/supabase-js').Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const profileRequestId = useRef(0);
 
@@ -25,27 +27,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (error) {
           console.error('Erro ao verificar sessão:', error);
           setUser(null);
+          setSession(null);
           setIsLoading(false);
           return;
         }
 
         if (session?.user) {
+          setSession(session);
           void fetchProfile(session.user.id);
         } else {
+          setSession(null);
           setIsLoading(false);
         }
       })
       .catch((error: unknown) => {
         console.error('Erro ao verificar sessão:', error);
         setUser(null);
+        setSession(null);
         setIsLoading(false);
       });
 
     // Escutar mudanças de autenticação
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
+        setSession(session);
         void fetchProfile(session.user.id);
       } else {
+        setSession(null);
         profileRequestId.current += 1;
         setUser(null);
         setIsLoading(false);
@@ -183,7 +191,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, signup, logout, refreshUser, isLoading }}>
+    <AuthContext.Provider value={{ user, session, login, signup, logout, refreshUser, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

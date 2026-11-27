@@ -11,17 +11,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { Questao } from '@/types';
 import { validateAtividade } from '@/lib/atividadeValidation';
+import { transcreverAudio, gerarAtividade } from '@/lib/supabaseFunctions';
 
 interface GeneratedActivity {
   titulo: string;
   descricao: string;
   materia: string;
   questoes: Array<Omit<Questao, 'id'>>;
-}
-
-interface ApiError {
-  error?: string;
-  detail?: string;
 }
 
 interface CriarAtividadeModalProps {
@@ -42,7 +38,7 @@ const CriarAtividadeModal = ({ isOpen, onClose, mode = 'audio' }: CriarAtividade
   const recorderRef = useRef<MediaRecorder | null>(null);
   const audioMimeRef = useRef('audio/webm');
   const recordingIntervalRef = useRef<number | null>(null);
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const { addAtividade, professorTurmas, professorTurmasError, isLoading } = useData();
   const turmasDisponiveis = professorTurmas.filter(v => v.professorId === user?.id).map(v => v.turma);
 
@@ -188,35 +184,16 @@ const CriarAtividadeModal = ({ isOpen, onClose, mode = 'audio' }: CriarAtividade
     try {
       const base64Audio = await blobToBase64(audioBlob);
 
-      const transcribeResponse = await fetch('/api/transcrever-audio', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audio: base64Audio, mimeType }),
-      });
-
-      if (!transcribeResponse.ok) {
-        const err = await transcribeResponse.json().catch((): ApiError => ({})) as ApiError;
-        console.error('Detalhe do erro de transcrição:', err);
-        throw new Error(err.detail ? `${err.error}: ${err.detail}` : (err.error || 'Erro ao transcrever áudio'));
+      const accessToken = session?.access_token;
+      if (!accessToken) {
+        throw new Error('Sessão expirada. Faça login novamente.');
       }
 
-      const { text: transcricao } = await transcribeResponse.json();
+      const { text: transcricao } = await transcreverAudio(base64Audio, mimeType, accessToken);
 
       toast.info('Gerando atividade com IA...');
 
-      const response = await fetch('/api/gerar-atividade', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ transcricao }),
-      });
-
-      if (!response.ok) {
-        const err = await response.json().catch((): ApiError => ({})) as ApiError;
-        console.error('Detalhe do erro de geração:', err);
-        throw new Error(err.detail ? `${err.error}: ${err.detail}` : (err.error || 'Erro ao gerar atividade'));
-      }
-
-      const atividadeGerada = await response.json() as GeneratedActivity;
+      const atividadeGerada = await gerarAtividade(transcricao, accessToken);
 
       const questoesComId: Questao[] = atividadeGerada.questoes.map((q, idx) => ({
         id: `q-${Date.now()}-${idx}`,
