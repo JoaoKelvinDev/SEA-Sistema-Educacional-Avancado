@@ -1,15 +1,34 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  AlertCircle,
+  BookOpen,
+  Calculator,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  Lightbulb,
+  Lock,
+  Mail,
+  Pencil,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card } from '@/components/ui/card';
-import { GraduationCap, Mail, Lock, AlertCircle } from 'lucide-react';
-import { toast } from 'sonner';
+import './Login.css';
+
+const studyIcons = [BookOpen, Pencil, Calculator, Lightbulb];
+const turmas = [
+  '1º Ano A', '1º Ano B',
+  '2º Ano A', '2º Ano B',
+  '3º Ano A', '3º Ano B',
+];
 
 const Login = () => {
   const [isSignupMode, setIsSignupMode] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -18,17 +37,17 @@ const Login = () => {
   const { login, signup } = useAuth();
   const navigate = useNavigate();
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
+  const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
     if (!email || !password) {
-      toast.error('Preencha todos os campos');
+      toast.error('Preencha todos os campos.');
       return;
     }
 
     setIsLoggingIn(true);
     const success = await login(email, password);
-    
+
     if (success) {
       toast.success('Login realizado com sucesso!');
       navigate('/dashboard');
@@ -38,17 +57,17 @@ const Login = () => {
     setIsLoggingIn(false);
   };
 
-const handleSignup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
+  const handleSignup = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
     if (!email || !password || !name || !turma) {
-      toast.error('Preencha todos os campos');
+      toast.error('Preencha todos os campos.');
       return;
     }
 
     setIsLoggingIn(true);
     const success = await signup(email, password, name, 'aluno', turma);
-    
+
     if (success) {
       toast.success('Cadastro realizado! Verifique seu email para confirmar a conta.');
       setIsSignupMode(false);
@@ -58,127 +77,170 @@ const handleSignup = async (e: React.FormEvent) => {
     setIsLoggingIn(false);
   };
 
+  const handleModeChange = () => {
+    setIsSignupMode((current) => !current);
+    setName('');
+    setTurma('');
+  };
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary via-primary-glow to-accent p-4 animate-fade-in">
-      <Card className="w-full max-w-md p-8 shadow-xl animate-scale-in">
-        <div className="flex flex-col items-center mb-8">
-          <div className="bg-gradient-to-br from-primary to-primary-glow p-4 rounded-2xl shadow-lg mb-4">
-            <GraduationCap className="w-12 h-12 text-primary-foreground" />
-          </div>
-          <h1 className="text-3xl font-bold text-foreground">SEA</h1>
-          <p className="text-muted-foreground text-center mt-2">
-            Sistema Educacional Avançado
-          </p>
+    <main className="login-page">
+      <section className="login-story" aria-label="Estudo e aprendizagem">
+        <img
+          className="login-story__image"
+          src="https://images.unsplash.com/photo-1784359065403-93da31c36115?auto=format&fit=crop&w=1800&q=85"
+          alt="Sala de leitura iluminada com estudantes estudando"
+        />
+        <div className="login-story__wash" />
+        <div className="login-story__icons" aria-hidden="true">
+          {studyIcons.map((Icon, index) => (
+            <Icon key={Icon.displayName || index} className={`login-story__icon login-story__icon--${index + 1}`} />
+          ))}
         </div>
 
-        <form onSubmit={isSignupMode ? handleSignup : handleLogin} className="space-y-6">
-          {isSignupMode && (
-            <div className="space-y-2">
-              <Label htmlFor="name" className="text-sm font-medium">
-                Nome Completo
-              </Label>
-              <Input
-                id="name"
-                type="text"
-                placeholder="Seu nome completo"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-          )}
+        <div className="login-story__content">
+          <div className="login-story__eyebrow">
+            <span className="login-story__eyebrow-line" />
+            CONHECIMENTO EM MOVIMENTO
+          </div>
+          <h2>Aprender abre novos caminhos.</h2>
+          <p>Um espaço para acompanhar seu progresso e seguir em frente, uma atividade por vez.</p>
+        </div>
+        <a
+          className="login-story__credit"
+          href="https://unsplash.com/photos/busy-library-reading-room-with-people-studying-PjpRF0LhBB8"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Foto: Unsplash
+        </a>
+      </section>
 
-          <div className="space-y-2">
-            <Label htmlFor="email" className="text-sm font-medium">
-              Email
-            </Label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
-              <Input
-                id="email"
-                type="email"
-                placeholder="seu@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="pl-10"
-              />
+      <section className="login-panel" aria-labelledby="login-title">
+        <div className="login-panel__glow login-panel__glow--top" aria-hidden="true" />
+        <div className="login-panel__glow login-panel__glow--bottom" aria-hidden="true" />
+
+        <div className="login-form-wrap">
+          <div className="login-brand" aria-label="SEA — Sistema Educacional Avançado">
+            <div className="login-brand__mark">
+              <GraduationCap aria-hidden="true" />
             </div>
+            <span>SEA</span>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="password" className="text-sm font-medium">
-              Senha
-            </Label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-          </div>
+          <header className="login-heading">
+            <p className="login-heading__overline">SISTEMA EDUCACIONAL AVANÇADO</p>
+            <h1 id="login-title">{isSignupMode ? 'Crie sua conta' : 'Bem-vindo de volta'}</h1>
+            <p>
+              {isSignupMode
+                ? 'Preencha seus dados para começar sua jornada.'
+                : 'Acesse seu espaço de aprendizagem.'}
+            </p>
+          </header>
 
-          {isSignupMode && (
-            <div className="space-y-2">
-              <Label htmlFor="turma" className="text-sm font-medium">
-                Turma
-              </Label>
-              <select
-                id="turma"
-                value={turma}
-                onChange={(e) => setTurma(e.target.value)}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                <option value="">Selecione sua turma</option>
-                <option value="1º Ano A">1º Ano A</option>
-                <option value="1º Ano B">1º Ano B</option>
-                <option value="2º Ano A">2º Ano A</option>
-                <option value="2º Ano B">2º Ano B</option>
-                <option value="3º Ano A">3º Ano A</option>
-                <option value="3º Ano B">3º Ano B</option>
-              </select>
-            </div>
-          )}
+          <form onSubmit={isSignupMode ? handleSignup : handleLogin} className="login-form">
+            {isSignupMode && (
+              <div className="login-field">
+                <Label htmlFor="name">Nome completo</Label>
+                <Input
+                  id="name"
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  placeholder="Seu nome completo"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  required
+                />
+              </div>
+            )}
 
-          <Button
-            type="submit"
-            className="w-full bg-gradient-to-r from-primary to-primary-glow hover:opacity-90 transition-opacity"
-            disabled={isLoggingIn}
-          >
-            {isLoggingIn ? (isSignupMode ? 'Cadastrando...' : 'Entrando...') : (isSignupMode ? 'Cadastrar' : 'Entrar')}
-          </Button>
-
-          <div className="text-center">
-            <button
-              type="button"
-              onClick={() => {
-                setIsSignupMode(!isSignupMode);
-                setName('');
-                setTurma('');
-              }}
-              className="text-sm text-primary hover:underline"
-            >
-              {isSignupMode ? 'Já tem uma conta? Entrar' : 'Aluno novo? Cadastre-se'}
-            </button>
-          </div>
-        </form>
-
-{!isSignupMode && (
-          <div className="mt-6 p-4 bg-muted rounded-lg">
-            <div className="flex items-start gap-2">
-              <AlertCircle className="w-5 h-5 text-muted-foreground mt-0.5" />
-              <div className="text-xs text-muted-foreground">
-                <p className="font-medium">Acesse com suas credenciais cadastradas.</p>
-                <p className="mt-1">Se não tiver acesso ou esqueceu sua senha, entre em contato com a administração da instituição.</p>
+            <div className="login-field">
+              <Label htmlFor="email">Email</Label>
+              <div className="login-input-wrap">
+                <Mail className="login-input-icon" aria-hidden="true" />
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="seu@email.com"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                />
               </div>
             </div>
-          </div>
-        )}
-      </Card>
-    </div>
+
+            <div className="login-field">
+              <Label htmlFor="password">Senha</Label>
+              <div className="login-input-wrap">
+                <Lock className="login-input-icon" aria-hidden="true" />
+                <Input
+                  id="password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={isSignupMode ? 'new-password' : 'current-password'}
+                  placeholder="Digite sua senha"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="login-password-toggle"
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((current) => !current)}
+                >
+                  {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                </button>
+              </div>
+            </div>
+
+            {isSignupMode && (
+              <div className="login-field">
+                <Label htmlFor="turma">Turma</Label>
+                <select
+                  id="turma"
+                  name="turma"
+                  value={turma}
+                  onChange={(event) => setTurma(event.target.value)}
+                  required
+                >
+                  <option value="">Selecione sua turma</option>
+                  {turmas.map((option) => <option key={option} value={option}>{option}</option>)}
+                </select>
+              </div>
+            )}
+
+            <Button type="submit" className="login-submit" disabled={isLoggingIn}>
+              {isLoggingIn
+                ? (isSignupMode ? 'Cadastrando…' : 'Entrando…')
+                : (isSignupMode ? 'Criar conta' : 'Entrar')}
+            </Button>
+
+            <p className="login-switch">
+              {isSignupMode ? 'Já tem uma conta?' : 'Aluno novo?'}{' '}
+              <button type="button" onClick={handleModeChange}>
+                {isSignupMode ? 'Entrar' : 'Cadastre-se'}
+              </button>
+            </p>
+          </form>
+
+          {!isSignupMode && (
+            <aside className="login-note">
+              <AlertCircle aria-hidden="true" />
+              <div>
+                <p>Acesse com suas credenciais cadastradas.</p>
+                <span>Se precisar de acesso ou redefinir sua senha, fale com a administração da instituição.</span>
+              </div>
+            </aside>
+          )}
+          <p className="login-footer">Um bom começo muda o jeito de aprender.</p>
+        </div>
+      </section>
+    </main>
   );
 };
 
