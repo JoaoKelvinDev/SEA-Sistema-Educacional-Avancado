@@ -14,7 +14,7 @@ interface DataContextType {
   addAtividade: (atividade: Omit<Atividade, 'id' | 'dataCriacao'>) => Promise<void>;
   updateAtividade: (id: string, atividade: Partial<Atividade>) => Promise<void>;
   deleteAtividade: (id: string) => Promise<void>;
-  addResposta: (resposta: Omit<RespostaAluno, 'id' | 'dataEnvio'>) => Promise<{ pontosAtualizados: boolean }>;
+  addResposta: (resposta: Pick<RespostaAluno, 'atividadeId' | 'respostas'>) => Promise<{ pontosAtualizados: boolean; pontuacao: number }>;
   updateUser: (id: string, updates: Partial<User>) => Promise<void>;
   deleteUser: (id: string) => Promise<void>;
   saveProfessorTurmas: (professorId: string, turmas: string[]) => Promise<void>;
@@ -51,19 +51,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return [];
     }
 
-    let query = supabase.from('atividades').select('*');
-    if (currentUser.role === 'professor') {
-      query = query.eq('professor_id', currentUser.id);
-    } else if (currentUser.role === 'aluno') {
-      query = query
-        .eq('publicada', true)
-        .contains('turmas', [currentUser.turma || '']);
-    } else if (currentUser.role !== 'admin') {
+    if (!['professor', 'aluno', 'admin'].includes(currentUser.role)) {
       setAtividades([]);
       return [];
     }
 
-    const { data, error } = await query.order('created_at', { ascending: false });
+    const { data, error } = await supabase.rpc('listar_atividades');
 
     if (error) {
       console.error('Erro ao buscar atividades:', error);
@@ -78,7 +71,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       professorNome: a.professor_nome,
       materia: a.materia,
       turmas: a.turmas,
-      questoes: a.questoes,
+      questoes: (a.questoes || []).map((questao: Atividade['questoes'][number]) => ({
+        ...questao,
+        // A RPC omite o gabarito para alunos; formulários de professor mantêm o campo.
+        gabarito: questao.gabarito || '',
+      })),
       dataCriacao: a.created_at,
       publicada: a.publicada,
     }));
@@ -297,72 +294,26 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (user) await fetchAtividades(user);
   };
 
-  const addResposta = async (resposta: Omit<RespostaAluno, 'id' | 'dataEnvio'>) => {
-    const { data: existente, error: consultaError } = await supabase
-      .from('respostas')
-      .select('id')
-      .eq('atividade_id', resposta.atividadeId)
-      .eq('aluno_id', resposta.alunoId)
-      .maybeSingle();
+  const addResposta = async (resposta: Pick<RespostaAluno, 'atividadeId' | 'respostas'>) => {
+    const { data, error } = await supabase.rpc('enviar_resposta', {
+      p_atividade_id: resposta.atividadeId,
+      p_respostas: resposta.respostas,
+    });
 
-    if (consultaError) {
-      console.error('Erro ao verificar resposta existente:', consultaError);
-      throw new Error('Não foi possível verificar se esta atividade já foi enviada.');
-    }
-
-    if (existente) {
-      throw new Error('Esta atividade já foi enviada por este aluno.');
-    }
-
-    const { error } = await supabase
-      .from('respostas')
-      .insert({
-        atividade_id: resposta.atividadeId,
-        aluno_id: resposta.alunoId,
-        respostas: resposta.respostas,
-        pontuacao: resposta.pontuacao,
-        feedback: resposta.feedback,
-      });
-
-    if (error) {
+    if (error || !data) {
       console.error('Erro ao enviar resposta:', error);
-      throw new Error(error.message || 'Erro ao enviar resposta.');
+      throw new Error(error?.message || 'Erro ao enviar resposta.');
     }
 
-    let pontosAtualizados = true;
-    if (resposta.pontuacao && resposta.pontuacao > 0) {
-      const { data: perfil, error: consultaPerfilError } = await supabase
-        .from('profiles')
-        .select('pontos')
-        .eq('id', resposta.alunoId)
-        .single();
-
-      if (consultaPerfilError || !perfil) {
-        console.error('Resposta salva, mas não foi possível consultar os pontos do aluno:', consultaPerfilError);
-        pontosAtualizados = false;
-      } else {
-        const { data: perfilAtualizado, error: pontosError } = await supabase
-          .from('profiles')
-          .update({ pontos: (perfil.pontos || 0) + resposta.pontuacao })
-          .eq('id', resposta.alunoId)
-          .select('id')
-          .maybeSingle();
-
-        if (pontosError || !perfilAtualizado) {
-          console.error('Resposta salva, mas não foi possível atualizar os pontos do aluno:', pontosError);
-          pontosAtualizados = false;
-        }
-      }
-    }
-
-    if (pontosAtualizados) {
-      await refreshUser();
-    }
+    await refreshUser();
     if (user) {
       await fetchRespostas(user, atividades);
       await fetchAlunos(user, professorTurmas);
     }
-    return { pontosAtualizados };
+    return {
+      pontosAtualizados: Boolean(data.pontosAtualizados),
+      pontuacao: Number(data.pontuacao) || 0,
+    };
   };
 
   const updateUser = async (id: string, updates: Partial<User>) => {

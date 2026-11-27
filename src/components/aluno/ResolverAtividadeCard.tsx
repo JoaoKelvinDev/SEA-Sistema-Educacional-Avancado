@@ -13,11 +13,10 @@ import Header from '@/components/shared/Header';
 
 interface ResolverAtividadeCardProps {
   atividade: Atividade;
-  alunoId: string;
   onClose: () => void;
 }
 
-const ResolverAtividadeCard = ({ atividade, alunoId, onClose }: ResolverAtividadeCardProps) => {
+const ResolverAtividadeCard = ({ atividade, onClose }: ResolverAtividadeCardProps) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [respostas, setRespostas] = useState<{ [key: string]: string }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -33,62 +32,19 @@ const ResolverAtividadeCard = ({ atividade, alunoId, onClose }: ResolverAtividad
     setRespostas((prev) => ({ ...prev, [questaoId]: resposta }));
   };
 
-  const calcularPontuacao = () => {
-    let pontuacao = 0;
-    atividade.questoes.forEach(questao => {
-      const resposta = respostas[questao.id];
-      if (!resposta || !resposta.trim()) return;
-
-      const respostaNorm = resposta.trim().toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      const gabaritoNorm = questao.gabarito.trim().toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
-      // Para múltipla escolha e verdadeiro/falso: comparação exata
-      if (questao.tipo === 'multipla_escolha' || questao.tipo === 'verdadeiro_falso') {
-        if (respostaNorm === gabaritoNorm) {
-          pontuacao += questao.pontos;
-        }
-      } 
-      // Para dissertativa: pontuação parcial baseada em palavras-chave
-      else if (questao.tipo === 'dissertativa') {
-        const palavrasChaveGabarito = gabaritoNorm.split(/\W+/).filter(p => p.length > 3);
-        const palavrasResposta = new Set(respostaNorm.split(/\W+/).filter(Boolean));
-        
-        let palavrasEncontradas = 0;
-        palavrasChaveGabarito.forEach(palavra => {
-          if (palavrasResposta.has(palavra)) {
-            palavrasEncontradas++;
-          }
-        });
-
-        // Calcula pontuação proporcional (mínimo 30% de acerto para ganhar pontos)
-        const percentualAcerto = palavrasChaveGabarito.length > 0
-          ? palavrasEncontradas / palavrasChaveGabarito.length
-          : respostaNorm === gabaritoNorm ? 1 : 0;
-        if (percentualAcerto >= 0.3) {
-          pontuacao += Math.round(questao.pontos * percentualAcerto);
-        }
-      }
-    });
-    return pontuacao;
-  };
-
   const handleComplete = async () => {
     if (isSubmitting) return;
 
-    const pontuacao = calcularPontuacao();
     setIsSubmitting(true);
 
     try {
       const resultado = await addResposta({
         atividadeId: atividade.id,
-        alunoId,
         respostas,
-        pontuacao,
-        feedback: `Você obteve ${pontuacao} pontos nesta atividade!`
       });
 
       if (resultado.pontosAtualizados) {
-        toast.success(`Atividade concluída! Você ganhou ${pontuacao} pontos! 🎉`, {
+        toast.success(`Atividade concluída! Você ganhou ${resultado.pontuacao} pontos! 🎉`, {
           duration: 5000,
         });
       } else {

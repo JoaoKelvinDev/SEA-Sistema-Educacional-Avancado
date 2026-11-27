@@ -46,7 +46,6 @@ const DashboardAluno = () => {
       return (
         <ResolverAtividadeCard
           atividade={atividade}
-          alunoId={user.id}
           onClose={handleFecharAtividade}
         />
       );
