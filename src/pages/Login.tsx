@@ -8,6 +8,7 @@ import {
   EyeOff,
   GraduationCap,
   Lightbulb,
+  LoaderCircle,
   Lock,
   Mail,
   Pencil,
@@ -120,7 +121,7 @@ const Login = () => {
         <div className="login-panel__glow login-panel__glow--top" aria-hidden="true" />
         <div className="login-panel__glow login-panel__glow--bottom" aria-hidden="true" />
 
-        <div className="login-form-wrap">
+        <div className="login-form-wrap" data-mode={isSignupMode ? 'signup' : 'login'}>
           <div className="login-brand" aria-label="SEA — Sistema Educacional Avançado">
             <div className="login-brand__mark">
               <GraduationCap aria-hidden="true" />
@@ -128,32 +129,59 @@ const Login = () => {
             <span>SEA</span>
           </div>
 
-          <header className="login-heading">
+          <header className="login-heading" data-mode={isSignupMode ? 'signup' : 'login'}>
             <p className="login-heading__overline">SISTEMA EDUCACIONAL AVANÇADO</p>
-            <h1 id="login-title">{isSignupMode ? 'Crie sua conta' : 'Bem-vindo de volta'}</h1>
-            <p>
-              {isSignupMode
-                ? 'Preencha seus dados para começar sua jornada.'
-                : 'Acesse seu espaço de aprendizagem.'}
+            <h1 id="login-title" aria-live="polite">
+              <span aria-hidden={isSignupMode}>Bem-vindo de volta</span>
+              <span aria-hidden={!isSignupMode}>Crie sua conta</span>
+            </h1>
+            <p className="login-heading__description">
+              <span aria-hidden={isSignupMode}>Acesse seu espaço de aprendizagem.</span>
+              <span aria-hidden={!isSignupMode}>Preencha seus dados para começar sua jornada.</span>
             </p>
           </header>
 
-          <form onSubmit={isSignupMode ? handleSignup : handleLogin} className="login-form">
-            {isSignupMode && (
-              <div className="login-field">
-                <Label htmlFor="name">Nome completo</Label>
-                <Input
-                  id="name"
-                  name="name"
-                  type="text"
-                  autoComplete="name"
-                  placeholder="Seu nome completo"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  required
-                />
+          <form
+            onSubmit={isSignupMode ? handleSignup : handleLogin}
+            className="login-form"
+            data-mode={isSignupMode ? 'signup' : 'login'}
+          >
+            <div
+              className="login-optional-fields"
+              data-expanded={isSignupMode}
+              aria-hidden={!isSignupMode}
+            >
+              <div className="login-optional-fields__inner">
+                <div className="login-field">
+                  <Label htmlFor="name">Nome completo</Label>
+                  <Input
+                    id="name"
+                    name="name"
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Seu nome completo"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    required={isSignupMode}
+                    disabled={!isSignupMode}
+                  />
+                </div>
+                <div className="login-field">
+                  <Label htmlFor="turma">Turma</Label>
+                  <select
+                    id="turma"
+                    name="turma"
+                    value={turma}
+                    onChange={(event) => setTurma(event.target.value)}
+                    required={isSignupMode}
+                    disabled={!isSignupMode}
+                  >
+                    <option value="">Selecione sua turma</option>
+                    {turmas.map((option) => <option key={option} value={option}>{option}</option>)}
+                  </select>
+                </div>
               </div>
-            )}
+            </div>
 
             <div className="login-field">
               <Label htmlFor="email">Email</Label>
@@ -185,6 +213,7 @@ const Login = () => {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   required
+                  className="login-password-input"
                 />
                 <button
                   type="button"
@@ -193,31 +222,27 @@ const Login = () => {
                   aria-pressed={showPassword}
                   onClick={() => setShowPassword((current) => !current)}
                 >
-                  {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                  <span className="login-password-toggle__icons" aria-hidden="true">
+                    <Eye className={!showPassword ? 'is-visible' : ''} />
+                    <EyeOff className={showPassword ? 'is-visible' : ''} />
+                  </span>
                 </button>
               </div>
             </div>
 
-            {isSignupMode && (
-              <div className="login-field">
-                <Label htmlFor="turma">Turma</Label>
-                <select
-                  id="turma"
-                  name="turma"
-                  value={turma}
-                  onChange={(event) => setTurma(event.target.value)}
-                  required
-                >
-                  <option value="">Selecione sua turma</option>
-                  {turmas.map((option) => <option key={option} value={option}>{option}</option>)}
-                </select>
-              </div>
-            )}
-
-            <Button type="submit" className="login-submit" disabled={isLoggingIn}>
-              {isLoggingIn
+            <Button
+              type="submit"
+              className="login-submit"
+              disabled={isLoggingIn}
+              aria-busy={isLoggingIn}
+              data-busy={isLoggingIn}
+            >
+              {isLoggingIn && <LoaderCircle className="login-submit__spinner" aria-hidden="true" />}
+              <span className="login-submit__label">
+                {isLoggingIn
                 ? (isSignupMode ? 'Cadastrando…' : 'Entrando…')
                 : (isSignupMode ? 'Criar conta' : 'Entrar')}
+              </span>
             </Button>
 
             <p className="login-switch">
@@ -228,15 +253,21 @@ const Login = () => {
             </p>
           </form>
 
-          {!isSignupMode && (
-            <aside className="login-note">
-              <AlertCircle aria-hidden="true" />
-              <div>
-                <p>Acesse com suas credenciais cadastradas.</p>
-                <span>Se precisar de acesso ou redefinir sua senha, fale com a administração da instituição.</span>
-              </div>
-            </aside>
-          )}
+          <div
+            className="login-note-reveal"
+            data-expanded={!isSignupMode}
+            aria-hidden={isSignupMode}
+          >
+            <div className="login-note-reveal__inner">
+              <aside className="login-note">
+                <AlertCircle aria-hidden="true" />
+                <div>
+                  <p>Acesse com suas credenciais cadastradas.</p>
+                  <span>Se precisar de acesso ou redefinir sua senha, fale com a administração da instituição.</span>
+                </div>
+              </aside>
+            </div>
+          </div>
           <p className="login-footer">Um bom começo muda o jeito de aprender.</p>
         </div>
       </section>
