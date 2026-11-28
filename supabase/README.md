@@ -205,3 +205,52 @@ original, sem criar ambiente remoto de teste. Cada nova mudanca continua sujeita
 ao relatorio previo e aprovacao. Testes locais de Postgres nao equivalem a
 validacao de Auth, Data API e Edge Functions reais. Nenhum projeto foi vinculado
 pela CLI; a aplicacao foi feita pela integracao Supabase.
+
+## Projeto novo (livfgvgyarcfhntauwxi) - 28/11/2026
+
+O frontend (`.env`) passou a apontar para o projeto Supabase novo "SEA"
+(`livfgvgyarcfhntauwxi`). O `.env` anterior foi preservado em
+`.env.projeto-antigo` (ignorado pelo git).
+
+Estado aplicado no projeto novo:
+
+- `bootstrap.sql` (esquema base + etapas 1 a 4).
+- Etapa 5: `migrations/20261127_etapa5_correcao_servidor.sql`.
+- Etapa 6: `migrations/20261128_sync_role_from_app_metadata.sql`.
+- Edge Functions `smart-action`, `gerar-atividade` e `transcrever-audio`
+  publicadas (versão 1, JWT obrigatório).
+
+### Etapa 6: papel definido por app_metadata
+
+Problema encontrado: o Auth (`auth.admin.createUser`) insere a linha em
+`auth.users` e só depois grava `app_metadata`. O trigger de INSERT
+`handle_new_user` não enxergava `sea_role`, e admin/professor nasciam como
+`aluno` (incluindo professores criados pela `smart-action`).
+
+Correção: trigger `on_auth_user_app_metadata_updated` (AFTER UPDATE OF
+raw_app_meta_data) que copia `sea_role` válido para `profiles.role`. A função
+é SECURITY DEFINER, `search_path` vazio e sem EXECUTE para os papéis de API.
+`app_metadata` não é editável pelo cliente, então continua sendo fonte confiável.
+
+### Usuários criados
+
+| Email | Papel | Turma |
+|---|---|---|
+| admin@sea.com | admin | - |
+| profsea@gmail.com | professor | vínculos: 1º Ano A, 1º Ano B |
+| alunosea@gmail.com | aluno | 1º Ano A |
+| aluno@sea.com (já existia) | aluno | 1º Ano A |
+
+Validação com login real pela API pública (anon key): admin vê 4 perfis;
+professor vê a si e aos 2 alunos das suas turmas; aluno vê só o próprio
+perfil. Os três chamam `listar_atividades` (HTTP 200), têm a leitura direta
+de `atividades.questoes` bloqueada (403) e não conseguem alterar `role` (403).
+
+### Pendências
+
+- Secrets `GEMINI_API_KEY` (gerar-atividade) e `DEEPGRAM_API_KEY`
+  (transcrever-audio) ainda não configurados no projeto novo.
+- `joao2@gmail.com` não foi criado: a senha anotada tem menos de 6 caracteres.
+- Fluxo completo (criar atividade, responder, pontuar) e criação de professor
+  pela `smart-action` ainda não exercitados no projeto novo.
+- Deploy do frontend (Vercel ou outro) precisa das novas variáveis de ambiente.

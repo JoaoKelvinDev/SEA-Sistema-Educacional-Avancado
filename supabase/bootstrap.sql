@@ -486,11 +486,10 @@ create index if not exists respostas_atividade_aluno_idx on public.respostas(ati
 -- ------------------------------------------------------------
 -- FIM DO BOOTSTRAP
 -- ------------------------------------------------------------
--- Após executar este script:
--- 1. Crie o primeiro admin via Supabase Auth (email/password)
--- 2. No Dashboard do Supabase > Authentication > Users, edite o usuário
---    e defina em "User Metadata" (raw_app_meta_data): {"sea_role": "admin"}
--- 3. Faça login no frontend como admin e use a aba "Configurações" > "Professores"
---    para vincular professores às turmas via botão "Turmas"
--- 4. Teste o fluxo completo: professor cria atividade → aluno responde → relatórios
+-- Após executar este script, rode NESTA ORDEM:
+-- 1. migrations/20261127_etapa5_correcao_servidor.sql (correção e pontos no servidor)
+-- 2. migrations/20261128_sync_role_from_app_metadata.sql (papel via app_metadata)
+-- 3. Crie os usuários conforme seed-test-users.sql (papel em app_metadata.sea_role)
+-- 4. Vincule professores às turmas (frontend: Gerenciar Professores > Turmas)
+-- 5. Teste o fluxo completo: professor cria atividade → aluno responde → relatórios
 -- ------------------------------------------------------------
