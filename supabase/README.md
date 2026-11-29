@@ -248,9 +248,9 @@ de `atividades.questoes` bloqueada (403) e não conseguem alterar `role` (403).
 
 ### Pendências
 
-- Secrets `GEMINI_API_KEY` (gerar-atividade) e `DEEPGRAM_API_KEY`
-  (transcrever-audio) ainda não configurados no projeto novo.
-- `joao2@gmail.com` não foi criado: a senha anotada tem menos de 6 caracteres.
+- Secrets `GEMINI_API_KEY` e `DEEPGRAM_API_KEY` configurados (ok). gerar-atividade
+  usa `gemini-3.8-flash` (ou env `GEMINI_MODEL`); testada como professor (HTTP 200,
+  ~100 s por sobrecarga do Google). transcrever-audio ainda sem teste com áudio real.
 - Fluxo completo (criar atividade, responder, pontuar) e criação de professor
   pela `smart-action` ainda não exercitados no projeto novo.
 - Deploy do frontend (Vercel ou outro) precisa das novas variáveis de ambiente.

@@ -159,13 +159,17 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return jsonResponse(500, { error: 'GEMINI_API_KEY não configurada no servidor' });
     }
 
+    // gemini-2.5-flash não está mais disponível para contas novas.
+    const model = Deno.env.get('GEMINI_MODEL')?.trim() || 'gemini-3.8-flash';
+
     try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      const callGemini = () => fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
           },
           body: JSON.stringify({
             systemInstruction: {
@@ -184,6 +188,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
           }),
         }
       );
+
+      let response = await callGemini();
+      // Sobrecarga momentânea do Google (503/429): tenta mais uma vez.
+      if (response.status === 503 || response.status === 429) {
+        await response.body?.cancel();
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        response = await callGemini();
+      }
 
       if (!response.ok) {
         const errText = await response.text();
