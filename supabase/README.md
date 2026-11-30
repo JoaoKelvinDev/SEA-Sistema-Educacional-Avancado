@@ -246,11 +246,25 @@ professor vê a si e aos 2 alunos das suas turmas; aluno vê só o próprio
 perfil. Os três chamam `listar_atividades` (HTTP 200), têm a leitura direta
 de `atividades.questoes` bloqueada (403) e não conseguem alterar `role` (403).
 
+### Fluxo completo validado (30/11/2026)
+
+Testado pela API pública (anon key + login real):
+
+- `smart-action` como admin: HTTP 200; o professor criado entra com o próprio
+  login e tem `role = professor`, `ativo = true` (confirma a etapa 6). Chamada
+  por professor: 403.
+- Professor insere atividade publicada para "1º Ano A" (múltipla escolha,
+  verdadeiro/falso e dissertativa): HTTP 201.
+- Aluno do 1º Ano A vê a atividade em `listar_atividades` sem `gabarito`.
+- `enviar_resposta`: 35/40 pontos (10 + 10 + 15 da dissertativa por palavras-chave),
+  `profiles.pontos` passou de 0 para 35. Reenvio: 409 (23505). INSERT direto em
+  `respostas` com pontuação escolhida pelo cliente: 403.
+- `transcrever-audio` (professor, WAV pt-BR de ~10 s): HTTP 200 em ~4 s,
+  transcrição correta.
+
 ### Pendências
 
 - Secrets `GEMINI_API_KEY` e `DEEPGRAM_API_KEY` configurados (ok). gerar-atividade
   usa `gemini-3.8-flash` (ou env `GEMINI_MODEL`); testada como professor (HTTP 200,
-  ~100 s por sobrecarga do Google). transcrever-audio ainda sem teste com áudio real.
-- Fluxo completo (criar atividade, responder, pontuar) e criação de professor
-  pela `smart-action` ainda não exercitados no projeto novo.
+  ~100 s por sobrecarga do Google). Se continuar lenta, trocar para um modelo lite.
 - Deploy do frontend (Vercel ou outro) precisa das novas variáveis de ambiente.
