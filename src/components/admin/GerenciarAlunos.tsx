@@ -8,10 +8,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { CheckCircle2, FileUp, KeyRound, LoaderCircle, Power, Search, UserPlus, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, FileUp, KeyRound, LoaderCircle, MoreHorizontal, Power, Search, Trash2, UserPlus, XCircle } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 import type { User } from '@/types';
-import { criarAluno, criarAlunosLote, definirAtivo, gerarSenha, type ResultadoLinha } from '@/lib/adminApi';
+import { criarAluno, criarAlunosLote, definirAtivo, excluirAluno, exportarDadosAluno, gerarSenha, type ResultadoLinha } from '@/lib/adminApi';
 import { BotaoCopiar, CampoSenha, ConfirmarAcao, SeloStatus } from './AdminUi';
 import RedefinirSenhaDialog from './RedefinirSenhaDialog';
 
@@ -33,6 +34,16 @@ export default function GerenciarAlunos({ turmas, onMudanca }: GerenciarAlunosPr
   const [senhaDe, setSenhaDe] = useState<User | null>(null);
   const [statusDe, setStatusDe] = useState<User | null>(null);
   const [movendo, setMovendo] = useState<string | null>(null);
+  const [excluirDe, setExcluirDe] = useState<User | null>(null);
+
+  const exportar = async (aluno: User) => {
+    try {
+      await exportarDadosAluno(aluno.id);
+      toast.success(`Dados de ${aluno.name} exportados.`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não foi possível exportar.');
+    }
+  };
 
   const termo = busca.trim().toLowerCase();
   const filtrados = alunos
@@ -156,6 +167,22 @@ export default function GerenciarAlunos({ turmas, onMudanca }: GerenciarAlunosPr
                     >
                       <Power className="mr-1.5 h-3.5 w-3.5" /> {aluno.ativo === false ? 'Reativar' : 'Desativar'}
                     </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button size="sm" variant="outline" className="h-8 w-8 p-0" aria-label={`Mais ações para ${aluno.name}`}>
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => void exportar(aluno)}>
+                          <Download className="mr-2 h-4 w-4" /> Exportar dados (LGPD)
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => setExcluirDe(aluno)} className="text-red-600 focus:text-red-700">
+                          <Trash2 className="mr-2 h-4 w-4" /> Excluir conta e dados
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </TableCell>
               </TableRow>
@@ -167,6 +194,7 @@ export default function GerenciarAlunos({ turmas, onMudanca }: GerenciarAlunosPr
       <NovoAlunoDialog aberto={novo} turmas={turmas} onFechar={() => setNovo(false)} onCriado={() => { void refetch(); onMudanca(); }} />
       <ImportarAlunosDialog aberto={importar} turmas={turmas} onFechar={() => setImportar(false)} onCriados={() => { void refetch(); onMudanca(); }} />
       <RedefinirSenhaDialog usuario={senhaDe} onClose={() => setSenhaDe(null)} />
+      <ExcluirAlunoDialog aluno={excluirDe} onFechar={() => setExcluirDe(null)} onExcluido={() => { void refetch(); onMudanca(); }} />
       <ConfirmarAcao
         aberto={!!statusDe}
         titulo={statusDe?.ativo === false ? 'Reativar aluno?' : 'Desativar aluno?'}
@@ -405,6 +433,69 @@ function ImportarAlunosDialog({ aberto, turmas, onFechar, onCriados }: ImportarA
             </DialogFooter>
           </div>
         )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ------------------------------------------------------------------
+
+function ExcluirAlunoDialog({ aluno, onFechar, onExcluido }: { aluno: User | null; onFechar: () => void; onExcluido: () => void }) {
+  const [confirmacao, setConfirmacao] = useState('');
+  const [excluindo, setExcluindo] = useState(false);
+  const [alvo, setAlvo] = useState<string | null>(null);
+  if (aluno && alvo !== aluno.id) { setAlvo(aluno.id); setConfirmacao(''); }
+
+  const confere = !!aluno && confirmacao.trim().toLowerCase() === aluno.email.toLowerCase();
+  const fechar = () => { if (!excluindo) { setAlvo(null); onFechar(); } };
+
+  const excluir = async () => {
+    if (!aluno || !confere) return;
+    setExcluindo(true);
+    try {
+      await excluirAluno(aluno.id, confirmacao.trim());
+      toast.success(`Conta e dados de ${aluno.name} excluídos.`);
+      onExcluido();
+      setAlvo(null);
+      onFechar();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não foi possível excluir.');
+    } finally {
+      setExcluindo(false);
+    }
+  };
+
+  return (
+    <Dialog open={!!aluno} onOpenChange={(o) => { if (!o) fechar(); }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-red-700">Excluir conta e dados</DialogTitle>
+          <DialogDescription>
+            Use para pedidos de exclusão (LGPD). Apaga a conta de {aluno?.name}, as respostas, as notas e os pontos.
+            Não dá para desfazer. Para só bloquear o acesso, use "Desativar".
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
+            Dica: antes de excluir, use "Exportar dados" se o responsável pediu uma cópia.
+          </p>
+          <div className="space-y-1.5">
+            <Label htmlFor="confirmar-exclusao">Digite o email do aluno para confirmar</Label>
+            <Input
+              id="confirmar-exclusao"
+              value={confirmacao}
+              onChange={(e) => setConfirmacao(e.target.value)}
+              placeholder={aluno?.email}
+              autoComplete="off"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={fechar} disabled={excluindo}>Cancelar</Button>
+          <Button onClick={() => void excluir()} disabled={!confere || excluindo} className="bg-red-600 hover:bg-red-700">
+            {excluindo ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Excluir definitivamente'}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

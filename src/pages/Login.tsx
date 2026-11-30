@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   BookOpen,
@@ -186,7 +186,9 @@ const Login = () => {
               </aside>
             </div>
           </div>
-          <p className="login-footer">Um bom começo muda o jeito de aprender.</p>
+          <p className="login-footer">
+            Um bom começo muda o jeito de aprender. · <Link to="/privacidade" className="underline underline-offset-2 hover:text-[#1655d8]">Privacidade e termos</Link>
+          </p>
         </div>
       </section>
     </main>

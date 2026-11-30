@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: Tipos, lint e build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+
+  integracao:
+    name: Testes de integração (Supabase local)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # Banco descartável criado só a partir das migrations do repositório.
+      - name: Subir Supabase local
+        run: supabase start -x studio,imgproxy,vector,logflare,supavisor,realtime,storage-api,inbucket
+
+      - name: Servir Edge Functions
+        run: |
+          supabase functions serve > functions.log 2>&1 &
+          for i in $(seq 1 60); do
+            grep -q "Serving functions" functions.log && exit 0
+            sleep 3
+          done
+          cat functions.log
+          exit 1
+
+      - name: Rodar testes
+        run: |
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
+          export SEA_TEST_URL="$API_URL" SEA_TEST_ANON_KEY="$ANON_KEY" SEA_TEST_SERVICE_KEY="$SERVICE_ROLE_KEY"
+          npm test
+
+      - name: Log das funções (em caso de falha)
+        if: failure()
+        run: cat functions.log || true

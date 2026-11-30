@@ -6,6 +6,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.1
 //   criar_alunos_lote              : { alunos: [{ email, name, password, turma }] } (até 100)
 //   definir_ativo                  : { userId, ativo }
 //   redefinir_senha                : { userId, password }
+//   excluir_aluno                  : { userId, confirmarEmail } (LGPD: apaga conta, respostas e pontos)
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -243,6 +244,24 @@ Deno.serve(async (req: Request): Promise<Response> => {
         const alvo = await alvoGerenciavel(backend, input, authData.user.id);
         const { error } = await backend.auth.admin.updateUserById(alvo.id, { password });
         if (error) throw new HttpError(400, 'Nao foi possivel redefinir a senha. Verifique os requisitos.');
+        return jsonResponse(200, { success: true, user: { id: alvo.id } });
+      }
+
+      case 'excluir_aluno': {
+        const alvo = await alvoGerenciavel(backend, input, authData.user.id);
+        if (alvo.role !== 'aluno') throw new HttpError(403, 'Somente contas de alunos podem ser excluidas por aqui.');
+        const { data: perfil, error: perfilError } = await backend
+          .from('profiles').select('email').eq('id', alvo.id).maybeSingle();
+        if (perfilError || !perfil) throw new HttpError(503, 'Nao foi possivel verificar o aluno.');
+        const confirmar = typeof input.confirmarEmail === 'string' ? input.confirmarEmail.trim().toLowerCase() : '';
+        if (confirmar !== String(perfil.email).toLowerCase()) {
+          throw new HttpError(400, 'Digite o email do aluno para confirmar a exclusao.');
+        }
+        // Respostas primeiro (FK restrict); o perfil sai junto com o usuario do Auth (cascade).
+        const { error: respError } = await backend.from('respostas').delete().eq('aluno_id', alvo.id);
+        if (respError) throw new HttpError(500, 'Nao foi possivel apagar as respostas do aluno.');
+        const { error: delError } = await backend.auth.admin.deleteUser(alvo.id);
+        if (delError) throw new HttpError(500, 'As respostas foram apagadas, mas a conta nao. Tente de novo.');
         return jsonResponse(200, { success: true, user: { id: alvo.id } });
       }
 

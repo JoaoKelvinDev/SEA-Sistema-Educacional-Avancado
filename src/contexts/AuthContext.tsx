@@ -6,7 +6,6 @@ interface AuthContextType {
   user: User | null;
   session: import('@supabase/supabase-js').Session | null;
   login: (email: string, password: string) => Promise<boolean>;
-  signup: (email: string, password: string, name: string, role: string, turma?: string) => Promise<boolean>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   isLoading: boolean;
@@ -142,39 +141,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const signup = async (
-    email: string,
-    password: string,
-    name: string,
-    role: string,
-    turma?: string
-  ): Promise<boolean> => {
-    setIsLoading(true);
-
-    try {
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: { name, role, turma }
-        }
-      });
-
-      if (error) {
-        console.error('Erro no cadastro:', error.message);
-        setIsLoading(false);
-        return false;
-      }
-
-      setIsLoading(false);
-      return true;
-    } catch (error) {
-      console.error('Erro inesperado no cadastro:', error);
-      setIsLoading(false);
-      return false;
-    }
-  };
-
   const logout = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
@@ -191,7 +157,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, login, signup, logout, refreshUser, isLoading }}>
+    <AuthContext.Provider value={{ user, session, login, logout, refreshUser, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

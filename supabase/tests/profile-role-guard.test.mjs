@@ -10,7 +10,7 @@ const moduleUrl = process.argv[2]
   : '@electric-sql/pglite';
 const { PGlite } = await import(moduleUrl);
 const migration = await readFile(new URL(
-  '../migrations/20261024221520_protect_profile_role.sql', import.meta.url,
+  '../migrations_historico/20261024221520_protect_profile_role.sql', import.meta.url,
 ), 'utf8');
 
 const ids = {

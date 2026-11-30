@@ -120,3 +120,41 @@ export function useTurmas() {
   useEffect(() => { void recarregar(); }, [recarregar]);
   return { turmas, carregando, erro, recarregar };
 }
+
+// ---------------------------------------------------------------
+// LGPD: exportação e exclusão dos dados de um aluno
+// ---------------------------------------------------------------
+
+export const excluirAluno = (userId: string, confirmarEmail: string) =>
+  smartAction<{ success: boolean }>({ action: 'excluir_aluno', userId, confirmarEmail });
+
+/** Reúne tudo o que o SEA guarda sobre o aluno e baixa como JSON. */
+export async function exportarDadosAluno(alunoId: string): Promise<void> {
+  const [perfil, respostas] = await Promise.all([
+    supabase.from('profiles').select('id, email, name, role, turma, pontos, badges, ativo, created_at, updated_at').eq('id', alunoId).maybeSingle(),
+    supabase.from('respostas').select('id, atividade_id, respostas, pontuacao, feedback, correcao, ajustada_em, created_at').eq('aluno_id', alunoId),
+  ]);
+  if (perfil.error || !perfil.data) throw new Error('Não foi possível ler o perfil do aluno.');
+  if (respostas.error) throw new Error('Não foi possível ler as respostas do aluno.');
+
+  const ids = [...new Set((respostas.data ?? []).map((r) => r.atividade_id))];
+  const atividades = ids.length
+    ? await supabase.from('atividades').select('id, titulo, materia, professor_nome').in('id', ids)
+    : { data: [], error: null };
+  if (atividades.error) throw new Error('Não foi possível ler as atividades.');
+  const porId = new Map((atividades.data ?? []).map((a) => [a.id, a]));
+
+  const conteudo = {
+    geradoEm: new Date().toISOString(),
+    observacao: 'Dados pessoais mantidos pelo SEA sobre este aluno (LGPD, art. 18).',
+    perfil: perfil.data,
+    respostas: (respostas.data ?? []).map((r) => ({ ...r, atividade: porId.get(r.atividade_id) ?? null })),
+  };
+  const blob = new Blob([JSON.stringify(conteudo, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `sea-dados-${perfil.data.email.replace(/[^a-z0-9]+/gi, '-')}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}

@@ -1,4 +1,21 @@
-# Preparacao do banco SEA
+# Supabase do SEA
+
+> **Comece aqui (dez/2026).** O banco é definido só pelas migrations em `migrations/`,
+> na ordem: `baseline` (antigo `bootstrap.sql`), etapa 5, etapa 6, etapa 7 e
+> permissões do `service_role`. As migrations de outubro de 2026 estão em
+> `migrations_historico/` só como registro: o baseline já as incorpora.
+> O histórico de migrations da produção (`livfgvgyarcfhntauwxi`) está alinhado.
+>
+> - Nova mudança no banco: `supabase migration new <nome>`, testar local e depois
+>   `supabase db push --linked`. Não aplicar SQL à mão na produção.
+> - Ambiente local: `supabase start` (portas 55321 API, 55322 banco, para não
+>   colidir com outros projetos), `supabase functions serve` e
+>   `npm test` com `SEA_TEST_URL`, `SEA_TEST_ANON_KEY` e `SEA_TEST_SERVICE_KEY`
+>   (valores de `supabase status -o env`). Os testes recusam rodar contra a produção.
+> - CI (`.github/workflows/ci.yml`): tipos, lint, build e os testes de integração
+>   num Supabase descartável a cada push.
+> - `smart-action` também tem `excluir_aluno` (LGPD), exigindo o e-mail do aluno.
+
 
 As etapas 1 a 4 foram aplicadas ao projeto SEA original (`mbyyifijehebsgezamqw`)
 apos aprovacao. Nenhum ambiente de teste remoto foi criado.
@@ -214,7 +231,7 @@ O frontend (`.env`) passou a apontar para o projeto Supabase novo "SEA"
 
 Estado aplicado no projeto novo:
 
-- `bootstrap.sql` (esquema base + etapas 1 a 4).
+- `migrations/20261128000000_baseline.sql` (antigo `bootstrap.sql`: esquema base + etapas 1 a 4).
 - Etapa 5: `migrations/20261127_etapa5_correcao_servidor.sql`.
 - Etapa 6: `migrations/20261128_sync_role_from_app_metadata.sql`.
 - Edge Functions `smart-action`, `gerar-atividade` e `transcrever-audio`
