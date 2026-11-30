@@ -245,6 +245,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         turmas: atividade.turmas,
         questoes: atividade.questoes,
         publicada: atividade.publicada,
+        prazo: atividade.prazo ?? null,
       });
 
     if (error) {
@@ -265,6 +266,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         turmas: updates.turmas,
         questoes: updates.questoes,
         publicada: updates.publicada,
+        // undefined = não altera; null = remove o prazo.
+        prazo: updates.prazo,
       })
       .eq('id', id)
       .select('id')

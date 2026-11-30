@@ -36,3 +36,31 @@ export async function revisarResposta(atividadeId: string): Promise<RevisaoRespo
   if (error) throw new Error(error.message || 'Não foi possível carregar a correção.');
   return data as RevisaoResposta;
 }
+
+export interface AjusteResultado {
+  id: string;
+  pontuacao: number;
+  diferenca: number;
+  correcao: Record<string, number>;
+}
+
+export async function ajustarPontuacao(respostaId: string, questaoId: string, pontos: number): Promise<AjusteResultado> {
+  const { data, error } = await supabase.rpc('ajustar_pontuacao', {
+    p_resposta_id: respostaId,
+    p_questao_id: questaoId,
+    p_pontos: pontos,
+  });
+  if (error) throw new Error(error.message || 'Não foi possível ajustar a nota.');
+  return data as AjusteResultado;
+}
+
+/** Converte o valor de um <input type="datetime-local"> para ISO (ou null). */
+export const prazoParaIso = (valor: string): string | null => (valor ? new Date(valor).toISOString() : null);
+
+/** Converte um prazo ISO para o formato de <input type="datetime-local">, no fuso local. */
+export const isoParaPrazo = (iso?: string | null): string => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};

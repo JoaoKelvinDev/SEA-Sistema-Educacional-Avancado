@@ -11,7 +11,7 @@ import {
   FileText,
   GraduationCap,
   Mic,
-  MoreVertical,
+  CalendarClock,
   Target,
   Users,
 } from 'lucide-react';
@@ -19,6 +19,10 @@ import CriarAtividadeModal from './CriarAtividadeModal';
 import MinhasAtividadesModal from './MinhasAtividadesModal';
 import DesempenhoModal from './DesempenhoModal';
 import DesempenhoAlunosModal from '@/components/shared/DesempenhoAlunosModal';
+import AnaliseTurmaCard from './AnaliseTurmaCard';
+import RespostasAtividadeModal from './RespostasAtividadeModal';
+import { classePrazo, infoPrazo } from '@/lib/prazo';
+import type { Atividade } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 
@@ -29,8 +33,9 @@ const DashboardProfessor = () => {
   const [showDesempenho, setShowDesempenho] = useState(false);
   const [showDesempenhoAlunos, setShowDesempenhoAlunos] = useState(false);
   const [turmaInicialRelatorio, setTurmaInicialRelatorio] = useState<string | null>(null);
+  const [atividadeRespostas, setAtividadeRespostas] = useState<Atividade | null>(null);
   const { user } = useAuth();
-  const { getAtividadesByProfessor, getRespostasByAtividade, alunos, professorTurmas } = useData();
+  const { getAtividadesByProfessor, getRespostasByAtividade, alunos, professorTurmas, respostas } = useData();
 
   const atividadesProfessor = user ? getAtividadesByProfessor(user.id) : [];
   const atividadesPublicadas = atividadesProfessor.filter((atividade) => atividade.publicada);
@@ -182,26 +187,42 @@ const DashboardProfessor = () => {
             </div>
             {atividadesRecentes.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
-                Nenhuma atividade criada ainda. Clique em "Criar Atividade por Áudio" para começar!
+                Nenhuma atividade criada ainda. Use "Criar por Áudio" ou "Criar por Texto" para começar!
               </p>
             ) : (
               <div className="divide-y divide-[#e7eef9] rounded-lg border border-[#e7eef9]">
-                {atividadesRecentes.map((ativ, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center gap-3 p-3 transition-colors hover:bg-blue-50/40"
-                  >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><FileText className="h-4 w-4" /></div>
-                    <div className="min-w-0 flex-1">
-                      <h4 className="truncate text-xs font-bold text-[#21355e]">{ativ.materia} — {ativ.titulo}</h4>
-                      <p className="mt-1 truncate text-[10px] text-[#8295b7]">{ativ.turmas[0] || 'Turma geral'} • {ativ.questoes.length} questões • Criada em {new Date(ativ.dataCriacao).toLocaleDateString('pt-BR')}</p>
-                    </div>
-                    <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-600">
+                {atividadesRecentes.map((ativ) => {
+                  const entregas = getRespostasByAtividade(ativ.id).length;
+                  const esperadas = alunosProfessor.filter((a) => a.turma && ativ.turmas.includes(a.turma)).length;
+                  const prazo = infoPrazo(ativ.prazo);
+                  return (
+                    <button
+                      key={ativ.id}
+                      type="button"
+                      onClick={() => (ativ.publicada ? setAtividadeRespostas(ativ) : setShowMinhasAtividades(true))}
+                      className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-blue-50/40 focus-visible:bg-blue-50/60 focus-visible:outline-none"
+                    >
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><FileText className="h-4 w-4" /></div>
+                      <div className="min-w-0 flex-1">
+                        <h4 className="truncate text-xs font-bold text-[#21355e]">{ativ.materia} — {ativ.titulo}</h4>
+                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[10px] text-[#8295b7]">
+                          <span>{ativ.turmas.join(', ') || 'Sem turma'}</span>
+                          <span aria-hidden="true">•</span>
+                          {ativ.publicada ? <span>{entregas}/{esperadas} entregas</span> : <span>{ativ.questoes.length} questões</span>}
+                          {ativ.prazo && (
+                            <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 font-semibold ${classePrazo[prazo.situacao]}`}>
+                              <CalendarClock className="h-2.5 w-2.5" /> {prazo.texto}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${ativ.publicada ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-600'}`}>
                         {ativ.publicada ? 'Publicada' : 'Rascunho'}
-                    </span>
-                    <MoreVertical className="h-4 w-4 shrink-0 text-[#90a6cb]" />
-                  </div>
-                ))}
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-[#90a6cb]" aria-hidden="true" />
+                    </button>
+                  );
+                })}
               </div>
             )}
           </Card>
@@ -217,6 +238,14 @@ const DashboardProfessor = () => {
               <Button variant="ghost" onClick={() => { setTurmaInicialRelatorio(null); setShowDesempenhoAlunos(true); }} className="mt-3 h-8 px-1 text-[11px] font-semibold text-blue-600 hover:bg-blue-50">Ver relatório completo <ArrowRight className="ml-1 h-3 w-3" /></Button>
           </Card>
         </div>
+
+        <AnaliseTurmaCard
+          turmas={turmas}
+          atividades={atividadesProfessor}
+          respostas={respostas}
+          alunos={alunosProfessor}
+          onAbrirAtividade={setAtividadeRespostas}
+        />
 
         <Card className="mt-4 rounded-lg border-[#dce8fb] bg-white p-4 shadow-none"><div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-3"><div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Users className="h-4 w-4" /></div><div><h3 className="text-sm font-bold text-[#122554]">Minhas Turmas</h3><p className="text-[11px] text-[#7185a9]">Acesse suas turmas e acompanhe o andamento das atividades.</p></div></div><Button variant="ghost" onClick={() => { setTurmaInicialRelatorio(null); setShowDesempenhoAlunos(true); }} className="h-7 px-1 text-[10px] font-semibold text-blue-600">Ver todas as turmas <ArrowRight className="ml-1 h-3 w-3" /></Button></div><div className="grid grid-cols-1 gap-3 md:grid-cols-3">{turmas.slice(0, 3).map((turma, index) => {         const totalAlunosTurma = alunosProfessor.filter((aluno) => aluno.turma === turma).length; return <button key={turma} onClick={() => { setTurmaInicialRelatorio(turma); setShowDesempenhoAlunos(true); }} className={`flex items-center gap-3 rounded-lg border border-[#dce8fb] p-3 text-left transition-shadow hover:shadow-sm ${index === 1 ? 'bg-violet-50/40' : index === 2 ? 'bg-emerald-50/40' : 'bg-blue-50/40'}`}><div className={`flex h-9 w-9 items-center justify-center rounded-lg ${index === 1 ? 'bg-violet-100 text-violet-600' : index === 2 ? 'bg-emerald-100 text-emerald-600' : 'bg-blue-100 text-blue-600'}`}><GraduationCap className="h-5 w-5" /></div><span className="min-w-0 flex-1"><strong className="block truncate text-xs text-[#21355e]">{turma}</strong><small className="text-[10px] text-[#8194b6]">{totalAlunosTurma} alunos</small></span><ChevronRight className="h-4 w-4 text-[#90a6cb]" /></button>; })}{turmas.length === 0 && <p className="col-span-3 py-4 text-center text-sm text-muted-foreground">Nenhuma turma atribuída pela administração.</p>}</div></Card>
       </main>
@@ -236,6 +265,8 @@ const DashboardProfessor = () => {
         isOpen={showDesempenho}
         onClose={() => setShowDesempenho(false)}
       />
+
+      <RespostasAtividadeModal atividade={atividadeRespostas} onClose={() => setAtividadeRespostas(null)} />
 
       <DesempenhoAlunosModal
         isOpen={showDesempenhoAlunos}

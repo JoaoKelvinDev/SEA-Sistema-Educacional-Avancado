@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import CampoPrazo from './CampoPrazo';
+import { prazoParaIso } from '@/lib/seaRpc';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -48,6 +50,7 @@ const CriarAtividadeModal = ({ isOpen, onClose, mode = 'audio' }: CriarAtividade
     materia: '',
     turmas: [] as string[],
     questoes: [] as Questao[],
+    prazo: '',
   });
 
   useEffect(() => {
@@ -69,7 +72,7 @@ const CriarAtividadeModal = ({ isOpen, onClose, mode = 'audio' }: CriarAtividade
     }
 
     setStep(mode === 'text' ? 'preview' : 'audio');
-    setFormData({ titulo: '', descricao: '', materia: '', turmas: [], questoes: [] });
+    setFormData({ titulo: '', descricao: '', materia: '', turmas: [], questoes: [], prazo: '' });
     setEditingQuestionIndex(null);
   }, [isOpen, mode]);
 
@@ -210,6 +213,7 @@ const CriarAtividadeModal = ({ isOpen, onClose, mode = 'audio' }: CriarAtividade
         materia: atividadeGerada.materia || '',
         turmas: [],
         questoes: questoesComId,
+        prazo: '',
       });
 
       setStep('preview');
@@ -290,6 +294,10 @@ const CriarAtividadeModal = ({ isOpen, onClose, mode = 'audio' }: CriarAtividade
       toast.error(validationError);
       return;
     }
+    if (formData.prazo && new Date(formData.prazo).getTime() <= Date.now()) {
+      toast.error('O prazo precisa ser uma data futura.');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -301,11 +309,12 @@ const CriarAtividadeModal = ({ isOpen, onClose, mode = 'audio' }: CriarAtividade
         materia: formData.materia,
         turmas: formData.turmas,
         questoes: formData.questoes,
-        publicada: true
+        publicada: true,
+        prazo: prazoParaIso(formData.prazo),
       });
 
       toast.success('Atividade publicada com sucesso!');
-      setFormData({ titulo: '', descricao: '', materia: '', turmas: [], questoes: [] });
+      setFormData({ titulo: '', descricao: '', materia: '', turmas: [], questoes: [], prazo: '' });
       setStep(mode === 'text' ? 'preview' : 'audio');
       onClose();
     } catch (error) {
@@ -330,11 +339,12 @@ const CriarAtividadeModal = ({ isOpen, onClose, mode = 'audio' }: CriarAtividade
         materia: formData.materia || 'Não definida',
         turmas: formData.turmas,
         questoes: formData.questoes,
-        publicada: false
+        publicada: false,
+        prazo: prazoParaIso(formData.prazo),
       });
 
       toast.success('Rascunho salvo com sucesso!');
-      setFormData({ titulo: '', descricao: '', materia: '', turmas: [], questoes: [] });
+      setFormData({ titulo: '', descricao: '', materia: '', turmas: [], questoes: [], prazo: '' });
       setStep(mode === 'text' ? 'preview' : 'audio');
       onClose();
     } catch (error) {
@@ -461,6 +471,8 @@ const CriarAtividadeModal = ({ isOpen, onClose, mode = 'audio' }: CriarAtividade
                 rows={3}
               />
             </div>
+
+            <CampoPrazo valor={formData.prazo} onChange={(prazo) => setFormData({ ...formData, prazo })} />
 
             <div>
               <Label>Turmas *</Label>

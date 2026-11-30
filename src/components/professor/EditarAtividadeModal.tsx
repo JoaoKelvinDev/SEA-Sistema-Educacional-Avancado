@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import CampoPrazo from './CampoPrazo';
+import { isoParaPrazo, prazoParaIso } from '@/lib/seaRpc';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,6 +35,7 @@ const EditarAtividadeModal = ({ isOpen, onClose, atividade }: EditarAtividadeMod
     materia: '',
     turmas: [] as string[],
     questoes: [] as Questao[],
+    prazo: '',
   });
 
   useEffect(() => {
@@ -43,6 +46,7 @@ const EditarAtividadeModal = ({ isOpen, onClose, atividade }: EditarAtividadeMod
         materia: atividade.materia,
         turmas: atividade.turmas,
         questoes: atividade.questoes,
+        prazo: isoParaPrazo(atividade.prazo),
       });
     }
   }, [atividade]);
@@ -105,6 +109,11 @@ const EditarAtividadeModal = ({ isOpen, onClose, atividade }: EditarAtividadeMod
         toast.error(validationError);
         return;
       }
+      const prazoMudou = prazoParaIso(formData.prazo) !== (atividade.prazo ?? null);
+      if (formData.prazo && prazoMudou && new Date(formData.prazo).getTime() <= Date.now()) {
+        toast.error('O prazo precisa ser uma data futura.');
+        return;
+      }
     } else if (!formData.titulo.trim()) {
       toast.error('Informe um título para salvar o rascunho.');
       return;
@@ -118,7 +127,8 @@ const EditarAtividadeModal = ({ isOpen, onClose, atividade }: EditarAtividadeMod
         materia: formData.materia,
         turmas: formData.turmas,
         questoes: formData.questoes,
-        publicada: publicar
+        publicada: publicar,
+        prazo: prazoParaIso(formData.prazo),
       });
 
       toast.success(publicar ? 'Atividade publicada com sucesso!' : 'Atividade salva como rascunho!');
@@ -175,6 +185,8 @@ const EditarAtividadeModal = ({ isOpen, onClose, atividade }: EditarAtividadeMod
               rows={3}
             />
           </div>
+
+          <CampoPrazo id="prazo-editar" valor={formData.prazo} onChange={(prazo) => setFormData({ ...formData, prazo })} />
 
           <div>
             <Label>Turmas *</Label>
