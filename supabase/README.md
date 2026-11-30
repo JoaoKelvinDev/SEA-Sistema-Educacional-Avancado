@@ -282,6 +282,20 @@ projeto novo, pode ser reaplicada):
 
 Validado com 31 testes por login real (admin, professor, aluno).
 
+### Etapa 8: smart-action com ações de administração (30/11/2026)
+
+`smart-action` (somente admin ativo) aceita `action`:
+
+- sem `action` ou `criar_professor`: `{ email, name, password }` (compatível com o site antigo).
+- `criar_aluno`: `{ email, name, password, turma }` (turma precisa existir).
+- `criar_alunos_lote`: `{ alunos: [...] }` até 100; responde `criados`, `falhas`
+  e `resultados` por linha com o motivo de cada falha.
+- `definir_ativo`: `{ userId, ativo }`; bloqueia/libera no Auth (`ban_duration`)
+  e atualiza `profiles.ativo`. Não altera admins nem a própria conta.
+- `redefinir_senha`: `{ userId, password }` (senha temporária definida pelo admin).
+
+Validado com 22 testes por login real.
+
 ### Pendências
 
 - Secrets `GEMINI_API_KEY` e `DEEPGRAM_API_KEY` configurados (ok). gerar-atividade
