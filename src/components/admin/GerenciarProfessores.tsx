@@ -1,299 +1,325 @@
 import { useState } from 'react';
 import { useData } from '@/contexts/DataContext';
-import { supabase } from '@/lib/supabase';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Edit2, GraduationCap, KeyRound, LoaderCircle, Power, Search, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
-import { Power, Edit2, Plus, GraduationCap } from 'lucide-react';
-import { User } from '@/types';
+import type { User } from '@/types';
+import { criarProfessor, definirAtivo, gerarSenha } from '@/lib/adminApi';
+import { BotaoCopiar, CampoSenha, ConfirmarAcao, SeloStatus } from './AdminUi';
+import RedefinirSenhaDialog from './RedefinirSenhaDialog';
 
-const turmasPadrao = ['1º Ano A', '1º Ano B', '2º Ano A', '2º Ano B', '3º Ano A', '3º Ano B'];
+interface GerenciarProfessoresProps {
+  turmas: string[];
+  onMudanca: () => void;
+}
 
-const GerenciarProfessores = () => {
-  const { professores, alunos, professorTurmas, professorTurmasError, isLoading,
-    updateUser, deleteUser, saveProfessorTurmas, refetch } = useData();
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [pendingProfessorId, setPendingProfessorId] = useState<string | null>(null);
-  const [professorTurmasEditar, setProfessorTurmasEditar] = useState<User | null>(null);
-  const [turmasSelecionadas, setTurmasSelecionadas] = useState<string[]>([]);
-  const [isSavingTurmas, setIsSavingTurmas] = useState(false);
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    password: ''
-  });
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  const resetForm = () => {
-    setFormData({ name: '', email: '', password: '' });
-    setEditingId(null);
-  };
+const GerenciarProfessores = ({ turmas, onMudanca }: GerenciarProfessoresProps) => {
+  const { professores, professorTurmas, professorTurmasError, isLoading, updateUser, saveProfessorTurmas, refetch } = useData();
+  const [busca, setBusca] = useState('');
+  const [novo, setNovo] = useState(false);
+  const [editarNome, setEditarNome] = useState<User | null>(null);
+  const [turmasDe, setTurmasDe] = useState<User | null>(null);
+  const [senhaDe, setSenhaDe] = useState<User | null>(null);
+  const [statusDe, setStatusDe] = useState<User | null>(null);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
-  };
+  const turmasDoProfessor = (id: string) => professorTurmas.filter((v) => v.professorId === id).map((v) => v.turma).sort();
+  const termo = busca.trim().toLowerCase();
+  const filtrados = professores
+    .filter((p) => !termo || `${p.name} ${p.email} ${turmasDoProfessor(p.id).join(' ')}`.toLowerCase().includes(termo))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!formData.name.trim()) {
-      toast.error('Informe o nome do professor.');
-      return;
-    }
-
-    if (!editingId && (!formData.email || !formData.password)) {
-      toast.error('Preencha todos os campos!');
-      return;
-    }
-
-    if (!editingId && formData.password.length < 6) {
-      toast.error('A senha deve ter no mínimo 6 caracteres.');
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    try {
-      if (editingId) {
-        await updateUser(editingId, { name: formData.name.trim() });
-        toast.success('Professor atualizado!');
-        resetForm();
-        setIsDialogOpen(false);
-        return;
-      }
-
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-
-      if (sessionError || !sessionData.session) {
-        throw new Error('Você precisa estar autenticado para criar um professor.');
-      }
-
-      const { data, error } = await supabase.functions.invoke('smart-action', {
-        body: {
-          email: formData.email,
-          password: formData.password,
-          name: formData.name,
-        },
-      });
-
-      if (error) {
-        throw new Error(error.message || 'Não foi possível criar o professor.');
-      }
-
-      if (!data?.success) {
-        throw new Error(data?.error || 'Não foi possível criar o professor.');
-      }
-
-      await refetch();
-      toast.success(`Professor ${formData.name} cadastrado!`);
-      resetForm();
-      setIsDialogOpen(false);
-    } catch (error) {
-      console.error('Erro ao criar professor:', error);
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : 'Erro ao criar professor. Verifique a conexão e a função no Supabase.'
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleEdit = (prof: User) => {
-    setEditingId(prof.id);
-    setFormData({ name: prof.name, email: prof.email, password: '' });
-    setIsDialogOpen(true);
-  };
-
-  const handleToggleStatus = async (professor: User) => {
-    const ativar = professor.ativo === false;
-    if (!ativar && !confirm('Tem certeza que deseja desativar este professor?')) return;
-
-    setPendingProfessorId(professor.id);
-    try {
-      if (ativar) {
-        await updateUser(professor.id, { ativo: true });
-      } else {
-        await deleteUser(professor.id);
-      }
-      toast.success(ativar ? 'Professor ativado!' : 'Professor desativado!');
-    } catch (error) {
-      console.error('Erro ao alterar status do professor:', error);
-      toast.error(error instanceof Error ? error.message : 'Erro ao alterar status do professor.');
-    } finally {
-      setPendingProfessorId(null);
-    }
-  };
-
-  const turmasDisponiveis = [...new Set([
-    ...turmasPadrao,
-    ...alunos.map(aluno => aluno.turma).filter((turma): turma is string => Boolean(turma)),
-    ...professorTurmas.map(vinculo => vinculo.turma),
-  ])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-
-  const handleEditarTurmas = (professor: User) => {
-    setTurmasSelecionadas(professorTurmas.filter(v => v.professorId === professor.id).map(v => v.turma));
-    setProfessorTurmasEditar(professor);
-  };
-
-  const handleSaveTurmas = async () => {
-    if (!professorTurmasEditar || isSavingTurmas || professorTurmasError || isLoading) return;
-    setIsSavingTurmas(true);
-    try {
-      await saveProfessorTurmas(professorTurmasEditar.id, turmasSelecionadas);
-      toast.success('Turmas do professor atualizadas.');
-      setProfessorTurmasEditar(null);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Não foi possível salvar as turmas.');
-    } finally {
-      setIsSavingTurmas(false);
-    }
+  const alternarStatus = async () => {
+    if (!statusDe) return;
+    const ativar = statusDe.ativo === false;
+    await definirAtivo(statusDe.id, ativar);
+    await refetch();
+    onMudanca();
+    toast.success(`${statusDe.name} foi ${ativar ? 'reativado' : 'desativado'}.`);
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold">Gerenciar Professores</h2>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button onClick={() => resetForm()}>
-              <Plus className="w-4 h-4 mr-2" />
-              Adicionar Professor
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{editingId ? 'Editar' : 'Novo'} Professor</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <Input
-                name="name"
-                placeholder="Nome completo"
-                value={formData.name}
-                onChange={handleInputChange}
-              />
-              <Input
-                name="email"
-                type="email"
-                placeholder="Email"
-                value={formData.email}
-                onChange={handleInputChange}
-                disabled={!!editingId}
-              />
-              {!editingId && (
-                <Input
-                  name="password"
-                  type="password"
-                  placeholder="Senha (mínimo 6 caracteres)"
-                  value={formData.password}
-                  onChange={handleInputChange}
-                />
-              )}
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? 'Salvando...' : editingId ? 'Atualizar' : 'Cadastrar'}
-              </Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+    <Card className="rounded-lg border-[#dce8fb] bg-white p-4 shadow-none sm:p-5">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h3 className="text-base font-bold text-[#122554]">Professores</h3>
+          <p className="text-xs text-[#7185a9]">{professores.length} cadastrados · turmas definem o que cada um pode gerenciar</p>
+        </div>
+        <Button onClick={() => setNovo(true)} className="h-9 bg-[#1655d8] text-xs hover:bg-[#1046bc]">
+          <UserPlus className="mr-1.5 h-4 w-4" /> Novo professor
+        </Button>
       </div>
 
       {professorTurmasError && (
-        <div role="alert" className="rounded-lg border border-destructive/30 p-3 text-sm">
-          <p>{professorTurmasError}</p>
-          <Button variant="outline" size="sm" className="mt-2" disabled={isLoading}
-            onClick={() => void refetch()}>Atualizar dados</Button>
+        <div className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
+          {professorTurmasError}
+          <Button variant="outline" size="sm" disabled={isLoading} onClick={() => void refetch()}>Atualizar dados</Button>
         </div>
       )}
 
-      <div className="border rounded-lg">
+      <div className="relative mb-3 sm:max-w-sm">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9bb0d3]" />
+        <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, email ou turma" aria-label="Buscar professores" className="h-9 pl-9" />
+      </div>
+
+      <div className="overflow-x-auto rounded-lg border border-[#e7eef9]">
         <Table>
           <TableHeader>
-            <TableRow>
-              <TableHead>Nome</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Status</TableHead>
+            <TableRow className="bg-[#f8faff]">
+              <TableHead>Professor</TableHead>
               <TableHead>Turmas</TableHead>
-              <TableHead>Ações</TableHead>
+              <TableHead>Situação</TableHead>
+              <TableHead className="text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {professores.map(prof => (
-              <TableRow key={prof.id}>
-                <TableCell>{prof.name}</TableCell>
-                <TableCell>{prof.email}</TableCell>
-                <TableCell>
-                  <span className={`px-2 py-1 rounded text-sm ${prof.ativo !== false ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                    {prof.ativo !== false ? 'Ativo' : 'Inativo'}
-                  </span>
-                </TableCell>
-                <TableCell className="max-w-xs text-sm">
-                  {professorTurmasError ? 'Indisponível' : isLoading ? 'Carregando...' :
-                    professorTurmas.filter(v => v.professorId === prof.id).map(v => v.turma).join(', ') || 'Nenhuma turma atribuída'}
-                </TableCell>
-                <TableCell className="space-x-2">
-                  <Button variant="outline" size="sm" disabled={isLoading || Boolean(professorTurmasError)}
-                    onClick={() => handleEditarTurmas(prof)} aria-label={`Definir turmas de ${prof.name}`}>
-                    <GraduationCap className="mr-1 h-4 w-4" />Turmas
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => handleEdit(prof)}>
-                    <Edit2 className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    variant={prof.ativo === false ? 'outline' : 'destructive'}
-                    size="sm"
-                    disabled={pendingProfessorId === prof.id}
-                    onClick={() => void handleToggleStatus(prof)}
-                    title={prof.ativo === false ? 'Ativar professor' : 'Desativar professor'}
-                  >
-                    <Power className="w-4 h-4" />
-                  </Button>
+            {filtrados.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={4} className="py-10 text-center text-sm text-[#7185a9]">
+                  {professores.length === 0 ? 'Nenhum professor cadastrado ainda.' : 'Nenhum professor encontrado.'}
                 </TableCell>
               </TableRow>
-            ))}
+            ) : filtrados.map((prof) => {
+              const vinculos = turmasDoProfessor(prof.id);
+              return (
+                <TableRow key={prof.id} className={prof.ativo === false ? 'opacity-60' : undefined}>
+                  <TableCell>
+                    <p className="font-medium text-[#21355e]">{prof.name}</p>
+                    <p className="text-xs text-[#7185a9]">{prof.email}</p>
+                  </TableCell>
+                  <TableCell>
+                    {vinculos.length === 0 ? (
+                      <span className="text-xs text-amber-700">Sem turma</span>
+                    ) : (
+                      <div className="flex flex-wrap gap-1">
+                        {vinculos.map((t) => <span key={t} className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">{t}</span>)}
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell><SeloStatus ativo={prof.ativo !== false} /></TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button size="sm" variant="outline" onClick={() => setTurmasDe(prof)} disabled={isLoading || !!professorTurmasError} className="h-8 text-xs">
+                        <GraduationCap className="mr-1.5 h-3.5 w-3.5" /> Turmas
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setEditarNome(prof)} className="h-8 text-xs">
+                        <Edit2 className="mr-1.5 h-3.5 w-3.5" /> Nome
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setSenhaDe(prof)} className="h-8 text-xs">
+                        <KeyRound className="mr-1.5 h-3.5 w-3.5" /> Senha
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setStatusDe(prof)}
+                        className={`h-8 text-xs ${prof.ativo === false ? 'text-emerald-700 hover:bg-emerald-50' : 'text-red-600 hover:bg-red-50'}`}
+                      >
+                        <Power className="mr-1.5 h-3.5 w-3.5" /> {prof.ativo === false ? 'Reativar' : 'Desativar'}
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>
 
-      <Dialog open={Boolean(professorTurmasEditar)} onOpenChange={(open) => {
-        if (!open && !isSavingTurmas) setProfessorTurmasEditar(null);
-      }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Turmas de {professorTurmasEditar?.name}</DialogTitle>
-            <DialogDescription>
-              Defina as turmas cujos alunos este professor poderá consultar. Sem turmas atribuídas, ele não terá acesso aos alunos.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {turmasDisponiveis.map((turma, index) => (
-              <div key={turma} className="flex items-center gap-2">
-                <Checkbox id={`professor-turma-${index}`} checked={turmasSelecionadas.includes(turma)}
-                  disabled={isSavingTurmas || isLoading || Boolean(professorTurmasError)}
-                  onCheckedChange={(checked) => setTurmasSelecionadas(prev => checked === true
-                    ? [...new Set([...prev, turma])] : prev.filter(t => t !== turma))} />
-                <Label htmlFor={`professor-turma-${index}`}>{turma}</Label>
-              </div>
-            ))}
-          </div>
-          {turmasSelecionadas.length === 0 && (
-            <p className="text-sm text-muted-foreground">Salvar sem turmas remove todos os vínculos deste professor.</p>
-          )}
-          {professorTurmasError && <p role="alert" className="text-sm text-destructive">{professorTurmasError}</p>}
-          <Button onClick={() => void handleSaveTurmas()}
-            disabled={isSavingTurmas || isLoading || Boolean(professorTurmasError)}>
-            {isSavingTurmas ? 'Salvando...' : 'Salvar turmas'}
-          </Button>
-        </DialogContent>
-      </Dialog>
-    </div>
+      <NovoProfessorDialog aberto={novo} onFechar={() => setNovo(false)} onCriado={() => { void refetch(); onMudanca(); }} />
+      <EditarNomeDialog
+        usuario={editarNome}
+        onFechar={() => setEditarNome(null)}
+        onSalvar={async (nome) => { await updateUser(editarNome!.id, { name: nome }); toast.success('Nome atualizado.'); }}
+      />
+      <TurmasProfessorDialog
+        professor={turmasDe}
+        turmas={turmas}
+        selecionadasIniciais={turmasDe ? turmasDoProfessor(turmasDe.id) : []}
+        onFechar={() => setTurmasDe(null)}
+        onSalvar={async (lista) => { await saveProfessorTurmas(turmasDe!.id, lista); onMudanca(); toast.success('Turmas do professor atualizadas.'); }}
+      />
+      <RedefinirSenhaDialog usuario={senhaDe} onClose={() => setSenhaDe(null)} />
+      <ConfirmarAcao
+        aberto={!!statusDe}
+        titulo={statusDe?.ativo === false ? 'Reativar professor?' : 'Desativar professor?'}
+        descricao={statusDe?.ativo === false
+          ? `${statusDe?.name} voltará a conseguir entrar no SEA.`
+          : `${statusDe?.name} não conseguirá mais entrar. As atividades criadas continuam disponíveis para os alunos.`}
+        confirmar={statusDe?.ativo === false ? 'Reativar' : 'Desativar'}
+        perigo={statusDe?.ativo !== false}
+        onConfirmar={alternarStatus}
+        onFechar={() => setStatusDe(null)}
+      />
+    </Card>
   );
 };
+
+// ------------------------------------------------------------------
+
+function NovoProfessorDialog({ aberto, onFechar, onCriado }: { aberto: boolean; onFechar: () => void; onCriado: () => void }) {
+  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [salvando, setSalvando] = useState(false);
+  const [criado, setCriado] = useState<string | null>(null);
+  const [abertoAntes, setAbertoAntes] = useState(false);
+
+  if (aberto !== abertoAntes) {
+    setAbertoAntes(aberto);
+    if (aberto) { setForm({ name: '', email: '', password: gerarSenha() }); setCriado(null); }
+  }
+
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name.trim()) return toast.error('Informe o nome.');
+    if (!EMAIL_RE.test(form.email.trim())) return toast.error('Informe um email válido.');
+    if (form.password.length < 6) return toast.error('A senha precisa ter ao menos 6 caracteres.');
+    setSalvando(true);
+    try {
+      await criarProfessor({ name: form.name.trim(), email: form.email.trim(), password: form.password });
+      setCriado(`Email: ${form.email.trim().toLowerCase()}\nSenha: ${form.password}`);
+      onCriado();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível criar o professor.');
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <Dialog open={aberto} onOpenChange={(o) => { if (!o && !salvando) onFechar(); }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{criado ? 'Professor cadastrado' : 'Novo professor'}</DialogTitle>
+          <DialogDescription>
+            {criado ? 'Repasse o acesso por um canal seguro e depois defina as turmas dele.' : 'A conta já fica ativa. As turmas são definidas em seguida.'}
+          </DialogDescription>
+        </DialogHeader>
+        {criado ? (
+          <div className="space-y-3">
+            <pre className="whitespace-pre-wrap rounded-lg bg-[#f8faff] p-3 font-mono text-xs text-[#21355e]">{criado}</pre>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <BotaoCopiar texto={criado} rotulo="Copiar acesso" />
+              <Button onClick={onFechar} className="bg-[#1655d8] hover:bg-[#1046bc]">Concluir</Button>
+            </DialogFooter>
+          </div>
+        ) : (
+          <form onSubmit={salvar} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="prof-nome">Nome completo</Label>
+              <Input id="prof-nome" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={120} autoFocus />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="prof-email">Email</Label>
+              <Input id="prof-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="prof-senha">Senha inicial</Label>
+              <CampoSenha id="prof-senha" valor={form.password} onChange={(password) => setForm({ ...form, password })} />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={onFechar} disabled={salvando}>Cancelar</Button>
+              <Button type="submit" disabled={salvando} className="bg-[#1655d8] hover:bg-[#1046bc]">
+                {salvando ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Cadastrar professor'}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EditarNomeDialog({ usuario, onFechar, onSalvar }: { usuario: User | null; onFechar: () => void; onSalvar: (nome: string) => Promise<void> }) {
+  const [nome, setNome] = useState('');
+  const [alvo, setAlvo] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  if (usuario && alvo !== usuario.id) { setAlvo(usuario.id); setNome(usuario.name); }
+
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nome.trim()) return toast.error('Informe o nome.');
+    setSalvando(true);
+    try { await onSalvar(nome.trim()); setAlvo(null); onFechar(); }
+    catch (err) { toast.error(err instanceof Error ? err.message : 'Não foi possível salvar.'); }
+    finally { setSalvando(false); }
+  };
+
+  return (
+    <Dialog open={!!usuario} onOpenChange={(o) => { if (!o && !salvando) { setAlvo(null); onFechar(); } }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader><DialogTitle>Editar nome</DialogTitle><DialogDescription>{usuario?.email}</DialogDescription></DialogHeader>
+        <form onSubmit={salvar} className="space-y-3">
+          <Input aria-label="Nome" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} autoFocus />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onFechar} disabled={salvando}>Cancelar</Button>
+            <Button type="submit" disabled={salvando} className="bg-[#1655d8] hover:bg-[#1046bc]">
+              {salvando ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Salvar'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface TurmasProfessorDialogProps {
+  professor: User | null;
+  turmas: string[];
+  selecionadasIniciais: string[];
+  onFechar: () => void;
+  onSalvar: (turmas: string[]) => Promise<void>;
+}
+
+function TurmasProfessorDialog({ professor, turmas, selecionadasIniciais, onFechar, onSalvar }: TurmasProfessorDialogProps) {
+  const [selecionadas, setSelecionadas] = useState<string[]>([]);
+  const [alvo, setAlvo] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  if (professor && alvo !== professor.id) { setAlvo(professor.id); setSelecionadas(selecionadasIniciais); }
+
+  const salvar = async () => {
+    setSalvando(true);
+    try { await onSalvar(selecionadas); setAlvo(null); onFechar(); }
+    catch (err) { toast.error(err instanceof Error ? err.message : 'Não foi possível salvar as turmas.'); }
+    finally { setSalvando(false); }
+  };
+
+  return (
+    <Dialog open={!!professor} onOpenChange={(o) => { if (!o && !salvando) { setAlvo(null); onFechar(); } }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Turmas de {professor?.name}</DialogTitle>
+          <DialogDescription>O professor só cria atividades e vê alunos das turmas marcadas.</DialogDescription>
+        </DialogHeader>
+        {turmas.length === 0 ? (
+          <p className="text-sm text-[#7185a9]">Nenhuma turma cadastrada. Crie turmas na aba "Turmas".</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            {turmas.map((t) => (
+              <label key={t} className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#e1eafb] p-2.5 text-sm hover:bg-[#f8faff]">
+                <Checkbox
+                  checked={selecionadas.includes(t)}
+                  onCheckedChange={(c) => setSelecionadas((atual) => (c === true ? [...atual, t] : atual.filter((x) => x !== t)))}
+                />
+                {t}
+              </label>
+            ))}
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={onFechar} disabled={salvando}>Cancelar</Button>
+          <Button onClick={() => void salvar()} disabled={salvando} className="bg-[#1655d8] hover:bg-[#1046bc]">
+            {salvando ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Salvar turmas'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export default GerenciarProfessores;
