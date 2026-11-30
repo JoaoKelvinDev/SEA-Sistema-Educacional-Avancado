@@ -17,7 +17,7 @@ const App = () => (
       <AuthProvider>
         <DataProvider>
           <Toaster />
-          <Sonner />
+          <Sonner position="top-center" duration={3500} closeButton />
           <BrowserRouter
             future={{
               v7_startTransition: true,

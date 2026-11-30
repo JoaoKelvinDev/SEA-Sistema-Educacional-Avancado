@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Header from '@/components/shared/Header';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { BookOpen, MessageSquare, Trophy, Star, Clock, CalendarClock, Lock } from 'lucide-react';
+import { BookOpen, MessageSquare, Trophy, Star, Award, CalendarClock, Lock, History, PlayCircle } from 'lucide-react';
 import ChatDuvidasModal from './ChatDuvidasModal';
 import ResolverAtividadeCard from './ResolverAtividadeCard';
 import ConquistasModal from './ConquistasModal';
@@ -36,6 +36,16 @@ const DashboardAluno = () => {
     respostasAluno.some((resposta) => resposta.atividadeId === atividade.id)
   ).length;
   const conquistasDesbloqueadas = getConquistasDesbloqueadas(respostasAluno, atividades);
+
+  const temRascunho = (atividadeId: string) => {
+    if (!user) return false;
+    try {
+      const salvo = JSON.parse(localStorage.getItem(`sea:rascunho:${user.id}:${atividadeId}`) || '{}');
+      return Object.values(salvo).some((v) => typeof v === 'string' && v.trim());
+    } catch {
+      return false;
+    }
+  };
 
   const handleIniciarAtividade = (atividadeId: string) => {
     setAtividadeAtual(atividadeId);
@@ -71,56 +81,51 @@ const DashboardAluno = () => {
           </p>
         </div>
 
-        <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-          <Card className="group flex min-h-[116px] items-center gap-4 rounded-lg border-[#dce8fb] bg-white p-5 shadow-none transition-shadow hover:shadow-md">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-500">
-              <Trophy className="h-5 w-5" />
-            </div>
-            <div><p className="text-xs font-medium text-[#7185a9]">Pontos Totais</p><h3 className="mt-1 text-2xl font-bold text-[#122554]">{pontosTotais}</h3><p className="text-[11px] text-[#8194b6]">Pontuação acumulada</p></div>
-            <Star className="ml-auto h-4 w-4 text-amber-400" />
-          </Card>
-
-          <Card className="group flex min-h-[116px] items-center gap-4 rounded-lg border-[#dce8fb] bg-white p-5 shadow-none transition-shadow hover:shadow-md">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-              <BookOpen className="h-5 w-5" />
-            </div>
-            <div><p className="text-xs font-medium text-[#7185a9]">Atividades Concluídas</p><h3 className="mt-1 text-2xl font-bold text-[#122554]">{atividadesConcluidas}</h3><p className="text-[11px] text-emerald-500">{atividadesDisponiveis.length > 0 ? Math.round((atividadesConcluidas / atividadesDisponiveis.length) * 100) : 0}% do total</p></div>
-          </Card>
-
-          <Card className="group flex min-h-[116px] items-center gap-4 rounded-lg border-[#dce8fb] bg-white p-5 shadow-none transition-shadow hover:shadow-md">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-              <Clock className="h-5 w-5" />
-            </div>
-            <div><p className="text-xs font-medium text-[#7185a9]">Conquistas</p><h3 className="mt-1 text-2xl font-bold text-[#122554]">{conquistasDesbloqueadas.size}</h3><p className="text-[11px] text-[#8194b6]">Badges desbloqueados</p></div>
-          </Card>
+        <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-4">
+          {[
+            { rotulo: 'Pontos', titulo: 'Pontos Totais', valor: pontosTotais, detalhe: 'Pontuação acumulada', Icone: Trophy, cor: 'bg-amber-50 text-amber-500' },
+            {
+              rotulo: 'Concluídas', titulo: 'Atividades Concluídas', valor: atividadesConcluidas,
+              detalhe: `${atividadesDisponiveis.length > 0 ? Math.round((atividadesConcluidas / atividadesDisponiveis.length) * 100) : 0}% do total`,
+              Icone: BookOpen, cor: 'bg-emerald-50 text-emerald-600',
+            },
+            { rotulo: 'Conquistas', titulo: 'Conquistas', valor: conquistasDesbloqueadas.size, detalhe: 'Badges desbloqueados', Icone: Award, cor: 'bg-violet-50 text-violet-600' },
+          ].map(({ rotulo, titulo, valor, detalhe, Icone, cor }) => (
+            <Card key={rotulo} className="flex flex-col items-start gap-2 rounded-lg border-[#dce8fb] bg-white p-3 shadow-none transition-shadow hover:shadow-md sm:min-h-[116px] sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+              <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:h-11 sm:w-11 sm:rounded-xl ${cor}`}>
+                <Icone className="h-4 w-4 sm:h-5 sm:w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-medium text-[#7185a9] sm:text-xs">
+                  <span className="sm:hidden">{rotulo}</span><span className="hidden sm:inline">{titulo}</span>
+                </p>
+                <h3 className="text-xl font-bold text-[#122554] sm:mt-1 sm:text-2xl">{valor}</h3>
+                <p className="hidden text-[11px] text-[#8194b6] sm:block">{detalhe}</p>
+              </div>
+              {rotulo === 'Pontos' && <Star className="ml-auto hidden h-4 w-4 text-amber-400 sm:block" />}
+            </Card>
+          ))}
         </div>
 
-        <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-          <Button
-            onClick={() => setShowChat(true)}
-            className="h-14 rounded-lg bg-[#1655d8] text-sm font-semibold shadow-sm hover:bg-[#1046bc]"
-          >
-            <MessageSquare className="w-6 h-6 mr-3" />
-            Chat de Dúvidas
-          </Button>
-          
-          <Button
-            onClick={() => setShowConquistas(true)}
-            variant="outline"
-            className="h-14 rounded-lg border-[#dce8fb] bg-white text-sm font-semibold text-[#21355e] shadow-none hover:bg-blue-50"
-          >
-            <Trophy className="w-6 h-6 mr-3" />
-            Minhas Conquistas
-          </Button>
-          
-          <Button
-            onClick={() => setShowHistorico(true)}
-            variant="outline"
-            className="h-14 rounded-lg border-[#dce8fb] bg-white text-sm font-semibold text-[#21355e] shadow-none hover:bg-blue-50"
-          >
-            <BookOpen className="w-6 h-6 mr-3" />
-            Histórico
-          </Button>
+        <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
+          {[
+            { texto: 'Chat de Dúvidas', curto: 'Dúvidas', Icone: MessageSquare, acao: () => setShowChat(true), primario: true },
+            { texto: 'Minhas Conquistas', curto: 'Conquistas', Icone: Trophy, acao: () => setShowConquistas(true), primario: false },
+            { texto: 'Histórico', curto: 'Histórico', Icone: History, acao: () => setShowHistorico(true), primario: false },
+          ].map(({ texto, curto, Icone, acao, primario }) => (
+            <Button
+              key={texto}
+              onClick={acao}
+              variant={primario ? 'default' : 'outline'}
+              aria-label={texto}
+              className={`flex h-16 flex-col gap-1 rounded-lg px-2 text-xs font-semibold shadow-none sm:h-14 sm:flex-row sm:gap-3 sm:text-sm ${
+                primario ? 'bg-[#1655d8] hover:bg-[#1046bc]' : 'border-[#dce8fb] bg-white text-[#21355e] hover:bg-blue-50'
+              }`}
+            >
+              <Icone className="h-5 w-5" />
+              <span className="sm:hidden">{curto}</span><span className="hidden sm:inline">{texto}</span>
+            </Button>
+          ))}
         </div>
 
         <Card className="mb-4 rounded-lg border-[#dce8fb] bg-white p-4 shadow-none">
@@ -165,12 +170,15 @@ const DashboardAluno = () => {
                       </p>
                     </div>
                   </div>
-                  <Button 
+                  <Button
                     onClick={() => handleIniciarAtividade(ativ.id)}
-                    className="mt-3 h-9 w-full bg-[#1655d8] text-xs hover:bg-[#1046bc]"
+                    className="mt-3 h-10 w-full bg-[#1655d8] text-xs font-semibold hover:bg-[#1046bc]"
                   >
-                    <BookOpen className="w-4 h-4 mr-2" />
-                    Iniciar Atividade
+                    {temRascunho(ativ.id) ? (
+                      <><PlayCircle className="mr-2 h-4 w-4" /> Continuar atividade</>
+                    ) : (
+                      <><BookOpen className="mr-2 h-4 w-4" /> Iniciar Atividade</>
+                    )}
                   </Button>
                 </div>
               ))}

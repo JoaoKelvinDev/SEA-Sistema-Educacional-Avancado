@@ -65,6 +65,7 @@ const Header = () => {
               variant="outline"
               size="sm"
               onClick={handleLogout}
+              aria-label="Sair da conta"
               className="gap-2"
             >
               <LogOut className="w-4 h-4" />
