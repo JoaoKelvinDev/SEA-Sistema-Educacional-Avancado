@@ -262,6 +262,26 @@ Testado pela API pública (anon key + login real):
 - `transcrever-audio` (professor, WAV pt-BR de ~10 s): HTTP 200 em ~4 s,
   transcrição correta.
 
+### Etapa 7: turmas, prazo, revisão e ajuste de nota (30/11/2026)
+
+Migration `migrations/20261130_etapa7_turmas_prazo_revisao.sql` (aplicada no
+projeto novo, pode ser reaplicada):
+
+- Tabela `turmas`; `profiles.turma` e `professor_turmas.turma` com FK
+  (ON UPDATE CASCADE). Atividades só citam turmas existentes (trigger).
+  RPCs de admin: `criar_turma`, `renomear_turma`, `excluir_turma`.
+- `atividades.prazo` (opcional): `enviar_resposta` recusa envio após o prazo.
+- `respostas.correcao` (pontos por questão), `ajustada_em`, `ajustada_por`.
+  A regra de pontuação fica em `sea_private.pontuar_questao`.
+- `revisar_resposta(atividade)`: aluno vê gabarito e pontos por questão só depois de enviar.
+- `ajustar_pontuacao(resposta, questao, pontos)`: professor da atividade/admin,
+  apenas dissertativas, dentro do limite; o saldo do aluno acompanha a diferença.
+- `ranking_turma(turma)`: aluno vê só a própria turma (nome e pontos).
+- `indicadores_admin()`: totais e média percentual por turma.
+- Erros de "não encontrado" usam `PT404` (HTTP 404 no PostgREST).
+
+Validado com 31 testes por login real (admin, professor, aluno).
+
 ### Pendências
 
 - Secrets `GEMINI_API_KEY` e `DEEPGRAM_API_KEY` configurados (ok). gerar-atividade
