@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Header from '@/components/shared/Header';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { BookOpen, MessageSquare, Trophy, Star, Clock } from 'lucide-react';
+import { BookOpen, MessageSquare, Trophy, Star, Clock, CalendarClock, Lock } from 'lucide-react';
 import ChatDuvidasModal from './ChatDuvidasModal';
 import ResolverAtividadeCard from './ResolverAtividadeCard';
 import ConquistasModal from './ConquistasModal';
@@ -10,6 +10,9 @@ import HistoricoModal from './HistoricoModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { getConquistasDesbloqueadas } from '@/lib/conquistas';
+import { classePrazo, compararPrazo, infoPrazo } from '@/lib/prazo';
+import RankingTurmaCard from './RankingTurmaCard';
+import ProgressoMateriaCard from './ProgressoMateriaCard';
 
 const DashboardAluno = () => {
   const [showChat, setShowChat] = useState(false);
@@ -22,9 +25,11 @@ const DashboardAluno = () => {
   const atividadesDisponiveis = user?.turma ? getAtividadesByAluno(user.turma) : [];
   const respostasAluno = user ? getRespostasByAluno(user.id) : [];
   
-  const atividadesPendentes = atividadesDisponiveis.filter(ativ => 
-    !respostasAluno.some(resp => resp.atividadeId === ativ.id)
-  );
+  const naoRespondidas = atividadesDisponiveis
+    .filter(ativ => !respostasAluno.some(resp => resp.atividadeId === ativ.id))
+    .sort((a, b) => compararPrazo(a.prazo, b.prazo));
+  const atividadesPendentes = naoRespondidas.filter(ativ => !infoPrazo(ativ.prazo).encerrado);
+  const atividadesEncerradas = naoRespondidas.filter(ativ => infoPrazo(ativ.prazo).encerrado);
 
   const pontosTotais = user?.pontos || 0;
   const atividadesConcluidas = atividadesDisponiveis.filter((atividade) =>
@@ -118,7 +123,7 @@ const DashboardAluno = () => {
           </Button>
         </div>
 
-        <Card className="rounded-lg border-[#dce8fb] bg-white p-4 shadow-none">
+        <Card className="mb-4 rounded-lg border-[#dce8fb] bg-white p-4 shadow-none">
           <div className="mb-4 flex items-center gap-3"><div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><BookOpen className="h-4 w-4" /></div><div><h3 className="text-sm font-bold text-[#122554]">Atividades Pendentes</h3><p className="text-[11px] text-[#7185a9]">Continue de onde parou e mantenha seu progresso.</p></div></div>
           {atividadesPendentes.length === 0 ? (
             <div className="py-12 text-center">
@@ -147,6 +152,14 @@ const DashboardAluno = () => {
                         <span>•</span>
                         <span>{ativ.questoes.length} questões</span>
                       </div>
+                      {(() => {
+                        const prazo = infoPrazo(ativ.prazo);
+                        return (
+                          <span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${classePrazo[prazo.situacao]}`}>
+                            <CalendarClock className="h-3 w-3" /> {prazo.texto}
+                          </span>
+                        );
+                      })()}
                       <p className="mt-2 line-clamp-2 text-xs text-[#7185a9]">
                         {ativ.descricao}
                       </p>
@@ -163,7 +176,28 @@ const DashboardAluno = () => {
               ))}
             </div>
           )}
+
+          {atividadesEncerradas.length > 0 && (
+            <div className="mt-5 border-t border-[#eef3fc] pt-4">
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#7185a9]">
+                <Lock className="h-3.5 w-3.5" /> Prazo encerrado ({atividadesEncerradas.length})
+              </p>
+              <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+                {atividadesEncerradas.map((ativ) => (
+                  <li key={ativ.id} className="flex items-center justify-between gap-3 rounded-lg border border-red-100 bg-red-50/40 px-3 py-2 text-xs">
+                    <span className="min-w-0 truncate font-semibold text-[#21355e]">{ativ.titulo}</span>
+                    <span className="shrink-0 text-[11px] text-red-700">{infoPrazo(ativ.prazo).texto}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Card>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1.4fr]">
+          <RankingTurmaCard turma={user?.turma} versao={pontosTotais} />
+          <ProgressoMateriaCard respostas={respostasAluno} atividades={atividades} />
+        </div>
       </main>
 
       <ChatDuvidasModal

@@ -78,6 +78,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       })),
       dataCriacao: a.created_at,
       publicada: a.publicada,
+      prazo: a.prazo ?? null,
     }));
     setAtividades(atividadesCarregadas);
     return atividadesCarregadas;
@@ -114,6 +115,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       pontuacao: r.pontuacao,
       feedback: r.feedback,
       dataEnvio: r.created_at,
+      correcao: r.correcao ?? null,
+      ajustadaEm: r.ajustada_em ?? null,
     })));
   }, []);
 

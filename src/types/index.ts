@@ -28,6 +28,7 @@ export interface Atividade {
   questoes: Questao[];
   dataCriacao: string;
   publicada: boolean;
+  prazo?: string | null;
 }
 
 export interface Questao {
@@ -47,6 +48,8 @@ export interface RespostaAluno {
   pontuacao?: number;
   dataEnvio: string;
   feedback?: string;
+  correcao?: { [questaoId: string]: number } | null;
+  ajustadaEm?: string | null;
 }
 
 export interface ChatMessage {

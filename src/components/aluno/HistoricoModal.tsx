@@ -2,9 +2,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Calendar, CheckCircle, Award } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Calendar, CheckCircle, Award, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import RevisaoAtividadeModal from './RevisaoAtividadeModal';
 
 interface HistoricoModalProps {
   isOpen: boolean;
@@ -14,6 +17,7 @@ interface HistoricoModalProps {
 const HistoricoModal = ({ isOpen, onClose }: HistoricoModalProps) => {
   const { user } = useAuth();
   const { getRespostasByAluno, atividades } = useData();
+  const [revisando, setRevisando] = useState<string | null>(null);
 
   const respostas = user ? getRespostasByAluno(user.id) : [];
   const respostasOrdenadas = [...respostas].sort((a, b) => 
@@ -107,6 +111,16 @@ const HistoricoModal = ({ isOpen, onClose }: HistoricoModalProps) => {
                         </p>
                       </div>
                     )}
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setRevisando(atividade.id)}
+                      className="mt-3 h-8 w-full border-[#dce8fb] text-xs font-semibold text-[#1655d8] hover:bg-blue-50"
+                    >
+                      <ClipboardCheck className="mr-1.5 h-4 w-4" />
+                      Revisar correção
+                    </Button>
                   </Card>
                 );
               })}
@@ -114,6 +128,7 @@ const HistoricoModal = ({ isOpen, onClose }: HistoricoModalProps) => {
           )}
         </ScrollArea>
       </DialogContent>
+      <RevisaoAtividadeModal atividadeId={revisando} onClose={() => setRevisando(null)} />
     </Dialog>
   );
 };
